@@ -1,8 +1,8 @@
-# GhostShip
+# deployd
 
-GhostShip is a personal, self-hosted Kubernetes deployment platform for trusted, Dockerfile-based stateless HTTP applications. It automates the journey from a GitHub commit or immutable container image digest (`@sha256:...`) to a healthy Kubernetes-backed URL with release history, rollback, reconciliation, observability, PR previews, Ghost Mode hibernation, and CPU-based autoscaling.
+`deployd` (formerly *GhostShip*) is a personal, self-hosted Kubernetes deployment control plane for trusted, Dockerfile-based stateless HTTP applications. It automates the journey from a GitHub commit or immutable container image digest (`@sha256:...`) to a healthy Kubernetes-backed URL with release history, rollback, reconciliation, observability, PR previews, Ghost Mode hibernation, and CPU-based autoscaling.
 
-> **Engineering focus:** GitHub Actions handles **CI** (tests, Docker build, push to GHCR). GhostShip's modular **FastAPI** control plane + independent **Python worker processes** handle **CD** (durable Postgres queue, per-env lease locking, generation fencing, admission checks, rollout verification, rollback, drift detection, reconciliation, and single-flight wake-up). Kubernetes (`K3s` / `k3d`) handles Pod scheduling, `containerd` runtime, probes, and rolling replacement.
+> **Engineering focus:** GitHub Actions handles **CI** (tests, Docker build, push to GHCR). `deployd`'s modular **FastAPI** control plane + independent **Python worker processes** handle **CD** (durable Postgres queue, per-env lease locking, generation fencing, admission checks, rollout verification, rollback, drift detection, reconciliation, and single-flight wake-up). Kubernetes (`K3s` / `k3d`) handles Pod scheduling, `containerd` runtime, probes, and rolling replacement.
 
 ---
 

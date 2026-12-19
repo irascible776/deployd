@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "GhostShip — Deployment Control Plane",
+  title: "deployd — Deployment Control Plane",
   description: "Self-hosted Kubernetes deployment platform for trusted containerized HTTP apps",
 };
 
@@ -15,7 +15,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <div className="flex items-center gap-6">
               <a href="/" className="flex items-center gap-2 text-lg font-semibold text-white">
                 <span className="inline-block h-2.5 w-2.5 rounded-full bg-cyan-400" />
-                GhostShip
+                deployd
               </a>
               <nav className="flex items-center gap-4 text-xs text-slate-300">
                 <a href="/" className="hover:text-white">Projects</a>
