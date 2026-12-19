@@ -1,0 +1,96 @@
+{
+  "title": "GhostShip Platform & Workloads",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "tags": ["ghostship", "kubernetes", "devops"],
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Queued Jobs",
+      "gridPos": {"x": 0, "y": 0, "w": 6, "h": 4},
+      "targets": [{"expr": "sum(ghostship_jobs_queued)", "refId": "A"}]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Running Jobs",
+      "gridPos": {"x": 6, "y": 0, "w": 6, "h": 4},
+      "targets": [{"expr": "sum(ghostship_jobs_running)", "refId": "A"}]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Deploy Duration P95 (s)",
+      "gridPos": {"x": 12, "y": 0, "w": 12, "h": 8},
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(ghostship_deploy_duration_seconds_bucket[5m])) by (le, outcome))",
+          "legendFormat": "{{outcome}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Rollbacks & Reconcile Mismatches",
+      "gridPos": {"x": 0, "y": 4, "w": 12, "h": 8},
+      "targets": [
+        {"expr": "sum(rate(ghostship_rollbacks_total[5m])) by (trigger, outcome)", "legendFormat": "rollback {{trigger}} {{outcome}}", "refId": "A"},
+        {"expr": "sum(rate(ghostship_reconcile_mismatches_total[5m])) by (kind)", "legendFormat": "reconcile {{kind}}", "refId": "B"}
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Workload CPU Usage (cores)",
+      "gridPos": {"x": 0, "y": 12, "w": 12, "h": 8},
+      "targets": [
+        {
+          "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=~\"gs-.*\",container=\"app\"}[2m])) by (namespace)",
+          "legendFormat": "{{namespace}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Workload Memory Working Set (MiB)",
+      "gridPos": {"x": 12, "y": 12, "w": 12, "h": 8},
+      "targets": [
+        {
+          "expr": "sum(container_memory_working_set_bytes{namespace=~\"gs-.*\",container=\"app\"}) by (namespace) / 1048576",
+          "legendFormat": "{{namespace}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Traefik RPS & 5xx Ratio",
+      "gridPos": {"x": 0, "y": 20, "w": 12, "h": 8},
+      "targets": [
+        {"expr": "sum(rate(traefik_service_requests_total[2m])) by (service)", "legendFormat": "rps {{service}}", "refId": "A"},
+        {"expr": "sum(rate(traefik_service_requests_total{code=~\"5..\"}[2m])) by (service)", "legendFormat": "5xx {{service}}", "refId": "B"}
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Ghost Mode Wake Duration P95 (s)",
+      "gridPos": {"x": 12, "y": 20, "w": 12, "h": 8},
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(ghostship_wake_duration_seconds_bucket[10m])) by (le))",
+          "legendFormat": "wake p95",
+          "refId": "A"
+        }
+      ]
+    }
+  ]
+}
+

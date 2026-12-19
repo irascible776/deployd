@@ -1,0 +1,71 @@
+# Default values for GhostShip platform installation (local k3d or single EC2 K3s).
+namespace: gs-platform
+
+image:
+  repository: ghcr.io/example/ghostship-backend
+  tag: "0.1.0"
+  pullPolicy: IfNotPresent
+
+wakeGateway:
+  enabled: true
+  image:
+    repository: ghcr.io/example/ghostship-wake-gateway
+    tag: "0.1.0"
+    pullPolicy: IfNotPresent
+  replicas: 1
+  port: 8090
+  resources:
+    requests:
+      cpu: 25m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+
+api:
+  replicas: 1
+  port: 8000
+  resources:
+    requests:
+      cpu: 100m
+      memory: 192Mi
+    limits:
+      cpu: 500m
+      memory: 384Mi
+
+worker:
+  replicas: 2
+  metricsPort: 9108
+  resources:
+    requests:
+      cpu: 100m
+      memory: 160Mi
+    limits:
+      cpu: 500m
+      memory: 320Mi
+
+ingress:
+  enabled: true
+  className: traefik
+  host: ghostship.localtest.me
+  tlsSecretName: ""
+
+config:
+  environment: production
+  baseDomain: localtest.me
+  prometheusBaseUrl: "http://kube-prometheus-stack-prometheus.observability.svc.cluster.local.:9090"
+  clusterCpuMillicores: 3000
+  clusterMemoryMib: 3584
+  platformReserveCpuMillicores: 500
+  platformReserveMemoryMib: 1024
+  jobLeaseSeconds: 30
+  jobHeartbeatSeconds: 10
+  jobMaxAttempts: 3
+  rolloutTimeoutSeconds: 90
+  reconcileIntervalSeconds: 30
+  previewMaxPerProject: 2
+  idleHibernateThresholdSeconds: 1800
+
+# Create this Kubernetes Secret out-of-band before helm upgrade --install.
+existingSecretName: ghostship-secrets
+

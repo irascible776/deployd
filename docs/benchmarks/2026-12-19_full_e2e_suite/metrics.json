@@ -1,0 +1,246 @@
+{
+  "recorded_at_utc": "2026-12-19T14:17:38.952242+00:00",
+  "environment": "local k3d-ghostship (v1.35.5+k3s1), PG 16.16, 4 CPU / 7.7 GiB RAM",
+  "image_digest": "ghostship-demo-http@sha256:7dfc132a8035b68dc474e26d4e0923253e2a3c8eaf30cfe8f852ce08b864efd6",
+  "b04_queue_claim_throughput": {
+    "workers_1": {
+      "jobs": 100,
+      "duplicate_claims": 0,
+      "elapsed_seconds": 1.661,
+      "claims_per_second": 60.2
+    },
+    "workers_2": {
+      "jobs": 100,
+      "duplicate_claims": 0,
+      "elapsed_seconds": 0.66,
+      "claims_per_second": 151.4
+    },
+    "workers_4": {
+      "jobs": 100,
+      "duplicate_claims": 0,
+      "elapsed_seconds": 0.536,
+      "claims_per_second": 186.5
+    }
+  },
+  "b02_rolling_and_rollback": {
+    "v1_cold_local_deploy_seconds": 7.42,
+    "v2_rolling_update_seconds": 7.27,
+    "v3_broken_detect_plus_rollback_seconds": 24.07,
+    "v3_rollback_decision_timeout_setting_seconds": 15,
+    "k6_summary": {
+      "http_reqs": {
+        "count": 480,
+        "rate": 9.998661804725627
+      },
+      "http_req_failed": {
+        "passes": 23,
+        "fails": 457,
+        "value": 0.04791666666666667
+      },
+      "http_req_duration": {
+        "avg": 202.87581146458322,
+        "min": 0.873026,
+        "med": 5.1651644999999995,
+        "max": 5001.54741,
+        "p(90)": 9.1741995,
+        "p(95)": 11.891216599999987
+      },
+      "version_v1_responses": {
+        "count": 103,
+        "rate": 2.145546178930707
+      },
+      "version_v2_responses": {
+        "count": 354,
+        "rate": 7.374013080985149
+      },
+      "non_200_responses": {
+        "count": 23,
+        "rate": 0.4791025448097696
+      }
+    }
+  },
+  "b03_ghost_mode_live": {
+    "app_pod_ram_before_sleep": [
+      {
+        "pod": "app-7b86767fc-mv2h2",
+        "cpu": "92m",
+        "memory_raw": "12Mi",
+        "memory_mib": 12
+      }
+    ],
+    "pods_while_sleeping": 0,
+    "app_pod_ram_while_sleeping_mib": 0,
+    "wake_gateway_overhead_ram": [
+      {
+        "pod": "ghostship-api-7fb9494d5b-gc7lh",
+        "cpu": "7m",
+        "memory_raw": "107Mi",
+        "memory_mib": 107
+      },
+      {
+        "pod": "wake-gateway-85b6b5cc9b-nxfzk",
+        "cpu": "14m",
+        "memory_raw": "37Mi",
+        "memory_mib": 37
+      }
+    ],
+    "concurrent_burst_requests": 100,
+    "logical_wake_jobs_created": 1,
+    "cold_start_wake_to_ready_seconds": 6.83,
+    "k6_summary": {
+      "http_reqs": {
+        "count": 100,
+        "rate": 19.61307055126343
+      },
+      "http_req_failed": {
+        "passes": 100,
+        "fails": 0,
+        "value": 1
+      },
+      "http_req_duration": {
+        "p(90)": 4887.931022899999,
+        "p(95)": 4988.5723802,
+        "avg": 3990.75384854,
+        "min": 1885.684681,
+        "med": 4121.916658,
+        "max": 5084.46817
+      },
+      "wake_status_503": {
+        "count": 100,
+        "rate": 19.61307055126343
+      }
+    }
+  },
+  "b06_hpa_live": {
+    "hpa_min": 1,
+    "hpa_max": 3,
+    "target_cpu_percent": 40,
+    "max_observed_replicas": 3,
+    "max_desired_replicas": 3,
+    "reconciler_fought_hpa_replicas": false,
+    "sample_count": 21,
+    "hpa_samples_tail": [
+      {
+        "t": "2026-12-19T14:21:01.208404+00:00",
+        "current_replicas": 3,
+        "desired_replicas": 3,
+        "metrics": [
+          {
+            "resource": {
+              "current": {
+                "averageUtilization": 501,
+                "averageValue": "250m"
+              },
+              "name": "cpu"
+            },
+            "type": "Resource"
+          }
+        ]
+      },
+      {
+        "t": "2026-12-19T14:21:06.309114+00:00",
+        "current_replicas": 3,
+        "desired_replicas": 3,
+        "metrics": [
+          {
+            "resource": {
+              "current": {
+                "averageUtilization": 501,
+                "averageValue": "250m"
+              },
+              "name": "cpu"
+            },
+            "type": "Resource"
+          }
+        ]
+      },
+      {
+        "t": "2026-12-19T14:21:11.398084+00:00",
+        "current_replicas": 3,
+        "desired_replicas": 3,
+        "metrics": [
+          {
+            "resource": {
+              "current": {
+                "averageUtilization": 500,
+                "averageValue": "250m"
+              },
+              "name": "cpu"
+            },
+            "type": "Resource"
+          }
+        ]
+      },
+      {
+        "t": "2026-12-19T14:21:16.483753+00:00",
+        "current_replicas": 3,
+        "desired_replicas": 3,
+        "metrics": [
+          {
+            "resource": {
+              "current": {
+                "averageUtilization": 500,
+                "averageValue": "250m"
+              },
+              "name": "cpu"
+            },
+            "type": "Resource"
+          }
+        ]
+      },
+      {
+        "t": "2026-12-19T14:21:21.570080+00:00",
+        "current_replicas": 3,
+        "desired_replicas": 3,
+        "metrics": [
+          {
+            "resource": {
+              "current": {
+                "averageUtilization": 500,
+                "averageValue": "250m"
+              },
+              "name": "cpu"
+            },
+            "type": "Resource"
+          }
+        ]
+      },
+      {
+        "t": "2026-12-19T14:21:26.629645+00:00",
+        "current_replicas": 3,
+        "desired_replicas": 3,
+        "metrics": [
+          {
+            "resource": {
+              "current": {
+                "averageUtilization": 266,
+                "averageValue": "133m"
+              },
+              "name": "cpu"
+            },
+            "type": "Resource"
+          }
+        ]
+      }
+    ],
+    "k6_summary": {
+      "http_reqs": {
+        "count": 1790,
+        "rate": 21.0372035772282
+      },
+      "http_req_failed": {
+        "passes": 0,
+        "fails": 1790,
+        "value": 0
+      },
+      "http_req_duration": {
+        "avg": 317.54349270614466,
+        "min": 181.864398,
+        "med": 299.134769,
+        "max": 709.162765,
+        "p(90)": 432.95503170000006,
+        "p(95)": 497.44109815
+      }
+    }
+  }
+}

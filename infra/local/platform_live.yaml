@@ -1,0 +1,158 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ghostship-control-plane
+  namespace: gs-platform
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: ghostship-orchestrator
+rules:
+  - apiGroups: [""]
+    resources: ["namespaces", "configmaps", "secrets", "services", "endpoints", "pods", "pods/log", "resourcequotas", "limitranges"]
+    verbs: ["get", "list", "watch", "create", "patch", "update", "delete"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "deployments/scale"]
+    verbs: ["get", "list", "watch", "create", "patch", "update", "delete"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["ingresses", "networkpolicies"]
+    verbs: ["get", "list", "watch", "create", "patch", "update", "delete"]
+  - apiGroups: ["autoscaling"]
+    resources: ["horizontalpodautoscalers"]
+    verbs: ["get", "list", "watch", "create", "patch", "update", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: ghostship-orchestrator-binding
+subjects:
+  - kind: ServiceAccount
+    name: ghostship-control-plane
+    namespace: gs-platform
+roleRef:
+  kind: ClusterRole
+  name: ghostship-orchestrator
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ghostship-api
+  namespace: gs-platform
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ghostship-api
+  template:
+    metadata:
+      labels:
+        app: ghostship-api
+    spec:
+      serviceAccountName: ghostship-control-plane
+      enableServiceLinks: false
+      containers:
+        - name: api
+          image: ghostship-backend:v1
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: DATABASE_URL
+              value: "postgresql+psycopg://ghostship:ghostship_local_dev@ghostship-postgres:5432/ghostship"
+            - name: PROMETHEUS_BASE_URL
+              value: "http://prometheus.observability.svc.cluster.local.:9090"
+            - name: INTERNAL_API_TOKEN
+              value: "local-dev-internal-token-change-in-production"
+            - name: ENVIRONMENT
+              value: "local"
+          ports:
+            - containerPort: 8000
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8000
+            periodSeconds: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 800m
+              memory: 256Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ghostship-worker
+  namespace: gs-platform
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ghostship-worker
+  template:
+    metadata:
+      labels:
+        app: ghostship-worker
+    spec:
+      serviceAccountName: ghostship-control-plane
+      enableServiceLinks: false
+      containers:
+        - name: worker
+          image: ghostship-backend:v1
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "app.worker"]
+          env:
+            - name: DATABASE_URL
+              value: "postgresql+psycopg://ghostship:ghostship_local_dev@ghostship-postgres:5432/ghostship"
+            - name: WORKER_METRICS_PORT
+              value: "9108"
+            - name: JOB_POLL_INTERVAL_SECONDS
+              value: "0.5"
+            - name: ROLLOUT_TIMEOUT_SECONDS
+              value: "45"
+            - name: ENVIRONMENT
+              value: "local"
+          ports:
+            - name: metrics
+              containerPort: 9108
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              cpu: 400m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ghostship-worker
+  namespace: gs-platform
+spec:
+  selector:
+    app: ghostship-worker
+  ports:
+    - name: metrics
+      port: 9108
+      targetPort: 9108
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ghostship-api
+  namespace: gs-platform
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: api.ghostship.localtest.me
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ghostship-api
+                port:
+                  number: 8000
+

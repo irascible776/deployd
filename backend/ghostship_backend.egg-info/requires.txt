@@ -1,0 +1,17 @@
+fastapi<1.0.0,>=0.115.0
+uvicorn[standard]<1.0.0,>=0.32.0
+sqlalchemy<3.0.0,>=2.0.36
+psycopg[binary]<4.0.0,>=3.2.3
+alembic<2.0.0,>=1.14.0
+pydantic<3.0.0,>=2.10.0
+pydantic-settings<3.0.0,>=2.6.0
+kubernetes<36.0.0,>=31.0.0
+httpx<1.0.0,>=0.28.0
+cryptography<47.0.0,>=44.0.0
+prometheus-client<1.0.0,>=0.21.0
+python-multipart<1.0.0,>=0.0.18
+
+[dev]
+pytest<9.0.0,>=8.3.0
+pytest-asyncio<1.0.0,>=0.24.0
+ruff<1.0.0,>=0.8.0

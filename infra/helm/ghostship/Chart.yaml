@@ -1,0 +1,7 @@
+apiVersion: v2
+name: ghostship
+description: Self-hosted Kubernetes deployment platform (control plane, worker, and Ghost Mode wake gateway)
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+

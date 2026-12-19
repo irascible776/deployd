@@ -1,0 +1,15 @@
+#cloud-config
+package_update: true
+packages:
+  - curl
+  - jq
+  - ca-certificates
+
+runcmd:
+  - |
+    set -euo pipefail
+    curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION="${k3s_version}" sh -s - server \
+      --write-kubeconfig-mode 0600
+    curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+    echo "GhostShip K3s bootstrap complete" > /var/log/ghostship-bootstrap.log
+

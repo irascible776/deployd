@@ -1,0 +1,42 @@
+# Trimmed kube-prometheus-stack values for local k3d (7.7 GiB RAM) and small EC2 demos.
+alertmanager:
+  enabled: false
+
+grafana:
+  enabled: true
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 300m
+      memory: 256Mi
+
+prometheus:
+  prometheusSpec:
+    retention: 7d
+    scrapeInterval: 30s
+    evaluationInterval: 30s
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
+    additionalScrapeConfigs:
+      - job_name: ghostship-control-plane
+        scrape_interval: 15s
+        static_configs:
+          - targets: ["host.k3d.internal:8000"]
+      - job_name: ghostship-worker
+        scrape_interval: 15s
+        static_configs:
+          - targets: ["host.k3d.internal:9108"]
+
+kubeStateMetrics:
+  enabled: true
+
+nodeExporter:
+  enabled: false
+

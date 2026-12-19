@@ -1,0 +1,63 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ghostship-config
+  namespace: {{ .Values.namespace }}
+data:
+  ENVIRONMENT: {{ .Values.config.environment | quote }}
+  GHOSTSHIP_BASE_DOMAIN: {{ .Values.config.baseDomain | quote }}
+  PROMETHEUS_BASE_URL: {{ .Values.config.prometheusBaseUrl | quote }}
+  GHOSTSHIP_CLUSTER_CPU_MILLICORES: {{ .Values.config.clusterCpuMillicores | quote }}
+  GHOSTSHIP_CLUSTER_MEMORY_MIB: {{ .Values.config.clusterMemoryMib | quote }}
+  GHOSTSHIP_PLATFORM_RESERVE_CPU_MILLICORES: {{ .Values.config.platformReserveCpuMillicores | quote }}
+  GHOSTSHIP_PLATFORM_RESERVE_MEMORY_MIB: {{ .Values.config.platformReserveMemoryMib | quote }}
+  JOB_LEASE_SECONDS: {{ .Values.config.jobLeaseSeconds | quote }}
+  JOB_HEARTBEAT_SECONDS: {{ .Values.config.jobHeartbeatSeconds | quote }}
+  JOB_MAX_ATTEMPTS: {{ .Values.config.jobMaxAttempts | quote }}
+  ROLLOUT_TIMEOUT_SECONDS: {{ .Values.config.rolloutTimeoutSeconds | quote }}
+  RECONCILE_INTERVAL_SECONDS: {{ .Values.config.reconcileIntervalSeconds | quote }}
+  PREVIEW_MAX_PER_PROJECT: {{ .Values.config.previewMaxPerProject | quote }}
+  IDLE_HIBERNATE_THRESHOLD_SECONDS: {{ .Values.config.idleHibernateThresholdSeconds | quote }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ghostship-api
+  namespace: {{ .Values.namespace }}
+spec:
+  replicas: {{ .Values.api.replicas }}
+  selector:
+    matchLabels:
+      app: ghostship-api
+  template:
+    metadata:
+      labels:
+        app: ghostship-api
+    spec:
+      serviceAccountName: ghostship-control-plane
+      enableServiceLinks: false
+      containers:
+        - name: api
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "{{ .Values.api.port }}"]
+          ports:
+            - containerPort: {{ .Values.api.port }}
+          envFrom:
+            - configMapRef:
+                name: ghostship-config
+            - secretRef:
+                name: {{ .Values.existingSecretName }}
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: {{ .Values.api.port }}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: {{ .Values.api.port }}
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.api.resources | nindent 12 }}
+

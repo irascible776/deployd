@@ -1,0 +1,65 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: /home/utkarsh/Desktop/host/tests/load/b03_ghost_mode_100_burst.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 100 max VUs, 1m0s max duration (incl. graceful stop):
+              * burst_100: 1 iterations for each of 100 VUs (maxDuration: 30s, gracefulStop: 30s)
+
+
+running (0m01.0s), 100/100 VUs, 0 complete and 0 interrupted iterations
+burst_100   [   0% ] 100 VUs  01.0s/30s  000/100 iters, 1 per VU
+
+running (0m02.0s), 099/100 VUs, 1 complete and 0 interrupted iterations
+burst_100   [   1% ] 100 VUs  02.0s/30s  001/100 iters, 1 per VU
+
+running (0m03.0s), 087/100 VUs, 13 complete and 0 interrupted iterations
+burst_100   [  13% ] 100 VUs  03.0s/30s  013/100 iters, 1 per VU
+
+running (0m04.0s), 062/100 VUs, 38 complete and 0 interrupted iterations
+burst_100   [  38% ] 100 VUs  04.0s/30s  038/100 iters, 1 per VU
+
+running (0m05.0s), 008/100 VUs, 92 complete and 0 interrupted iterations
+burst_100   [  92% ] 100 VUs  05.0s/30s  092/100 iters, 1 per VU
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 200     39.226141/s
+    checks_succeeded...: 100.00% 200 out of 200
+    checks_failed......: 0.00%   0 out of 200
+
+    ✓ status is 503 (waking) or 200 (ready)
+    ✓ 503 has Retry-After
+
+    CUSTOM
+    wake_status_503......: 100     19.613071/s
+
+    HTTP
+    http_req_duration....: avg=3.99s min=1.88s med=4.12s max=5.08s p(90)=4.88s p(95)=4.98s
+    http_req_failed......: 100.00% 100 out of 100
+    http_reqs............: 100     19.613071/s
+
+    EXECUTION
+    iteration_duration...: avg=3.99s min=1.89s med=4.12s max=5.08s p(90)=4.89s p(95)=4.99s
+    iterations...........: 100     19.613071/s
+    vus..................: 8       min=8          max=100
+    vus_max..............: 100     min=100        max=100
+
+    NETWORK
+    data_received........: 40 kB   7.8 kB/s
+    data_sent............: 11 kB   2.2 kB/s
+
+
+
+
+running (0m05.1s), 000/100 VUs, 100 complete and 0 interrupted iterations
+burst_100 ✓ [ 100% ] 100 VUs  05.1s/30s  100/100 iters, 1 per VU
+

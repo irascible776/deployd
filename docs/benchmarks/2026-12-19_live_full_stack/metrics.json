@@ -1,0 +1,335 @@
+{
+  "timestamp_utc": "2026-12-19T14:29:12.715612+00:00",
+  "ui_base_url": "http://127.0.0.1:3000",
+  "traefik_base_url": "http://127.0.0.1:8080",
+  "image_ref": "ghostship-demo-http@sha256:7dfc132a8035b68dc474e26d4e0923253e2a3c8eaf30cfe8f852ce08b864efd6",
+  "auth_via_nextjs_proxy": {
+    "status": "ok",
+    "user": {
+      "id": "1f336063-e5d9-4e76-b54a-66c968f13b71",
+      "email": "operator@localhost",
+      "role": "operator"
+    }
+  },
+  "project_id": "5912704c-4fc3-4c83-b115-c891ff26725a",
+  "environment_id": "11e2762b-cbad-45b4-a205-188f1680bb2c",
+  "namespace": "gs-live-demo-11e2762b-prod",
+  "hostname": "live-demo.localtest.me",
+  "secret_masking_check": {
+    "passed": true,
+    "returned_kind": "secret",
+    "masked_value_present": true
+  },
+  "deploy_v1": {
+    "deployment_id": "e31f0635-9dda-49ac-8b6b-2347b489d710",
+    "status": "active",
+    "duration_seconds": 5.55
+  },
+  "traffic_v1": {
+    "counts": {
+      "ok_200": 100,
+      "non_200": 0,
+      "errors": 0
+    },
+    "versions_seen": {
+      "v1": 100
+    },
+    "latency_p50_ms": 7.4,
+    "latency_p95_ms": 42.79
+  },
+  "deploy_v2": {
+    "deployment_id": "13a8cbd2-c2d3-4866-bf8b-8fa0fcf19098",
+    "status": "active",
+    "duration_seconds": 6.27,
+    "live_probe": {
+      "ok_200": 45,
+      "non_200": 1,
+      "errors": 1,
+      "versions_seen": {
+        "v1": 44,
+        "v2": 1
+      },
+      "availability_percent": 95.74
+    }
+  },
+  "traffic_v2": {
+    "counts": {
+      "ok_200": 100,
+      "non_200": 0,
+      "errors": 0
+    },
+    "versions_seen": {
+      "v2": 100
+    },
+    "latency_p50_ms": 7.64,
+    "latency_p95_ms": 43.6
+  },
+  "api_environment_metrics": {
+    "status": "ok",
+    "namespace": "gs-live-demo-11e2762b-prod",
+    "cpu_millicores": 26.0,
+    "memory_mib": 16.88,
+    "requests_per_second": 2.633,
+    "http_5xx_ratio": 0.0,
+    "pod_restarts": 0
+  },
+  "events_v2_count": 4,
+  "events_v2_types": [
+    "deployment_queued",
+    "deploy_apply_started",
+    "rollout_verifying",
+    "deployment_active"
+  ],
+  "logs_check": {
+    "selected_pod": "app-67d9c98b5b-cj42w",
+    "line_count": 30,
+    "sample_last_line": "{\"component\": \"demo_http\", \"version\": \"v2\", \"pod\": \"app-67d9c98b5b-cj42w\", \"message\": \"\\\"GET /readyz HTTP/1.1\\\" 200 -\"}",
+    "secret_absent": true
+  },
+  "jobs_recent_count": 2,
+  "prometheus_targets": [
+    {
+      "job": "ghostship-api",
+      "health": "up",
+      "scrape_url": "http://ghostship-api.gs-platform.svc.cluster.local.:8000/metrics",
+      "last_error": "",
+      "last_scrape": "2026-12-19T14:30:06.765803503Z"
+    },
+    {
+      "job": "ghostship-worker",
+      "health": "up",
+      "scrape_url": "http://ghostship-worker.gs-platform.svc.cluster.local.:9108/metrics",
+      "last_error": "",
+      "last_scrape": "2026-12-19T14:30:04.92769184Z"
+    },
+    {
+      "job": "kube-state-metrics",
+      "health": "up",
+      "scrape_url": "http://kube-state-metrics.observability.svc.cluster.local.:8080/metrics",
+      "last_error": "",
+      "last_scrape": "2026-12-19T14:30:18.349800836Z"
+    },
+    {
+      "job": "kubernetes-cadvisor",
+      "health": "up",
+      "scrape_url": "https://kubernetes.default.svc.cluster.local.:443/api/v1/nodes/k3d-ghostship-server-0/proxy/metrics/cadvisor",
+      "last_error": "",
+      "last_scrape": "2026-12-19T14:30:05.929381744Z"
+    },
+    {
+      "job": "traefik",
+      "health": "up",
+      "scrape_url": "http://10.42.0.8:9100/metrics",
+      "last_error": "",
+      "last_scrape": "2026-12-19T14:30:04.369049291Z"
+    }
+  ],
+  "promql_results": {
+    "ghostship_jobs_queued": {
+      "resultType": "vector",
+      "result": []
+    },
+    "ghostship_jobs_running": {
+      "resultType": "vector",
+      "result": [
+        {
+          "metric": {},
+          "value": [
+            1797690618.465,
+            "0"
+          ]
+        }
+      ]
+    },
+    "ghostship_deploy_duration_p95_s": {
+      "resultType": "vector",
+      "result": [
+        {
+          "metric": {
+            "outcome": "active"
+          },
+          "value": [
+            1797690618.497,
+            "9.75"
+          ]
+        }
+      ]
+    },
+    "ghostship_deploy_duration_count": {
+      "resultType": "vector",
+      "result": [
+        {
+          "metric": {
+            "outcome": "active"
+          },
+          "value": [
+            1797690618.527,
+            "2"
+          ]
+        }
+      ]
+    },
+    "ghostship_reconcile_mismatches": {
+      "resultType": "vector",
+      "result": []
+    },
+    "ghostship_rollbacks_total": {
+      "resultType": "vector",
+      "result": []
+    },
+    "workload_cpu_cores": {
+      "resultType": "vector",
+      "result": [
+        {
+          "metric": {
+            "namespace": "gs-live-demo-11e2762b-prod"
+          },
+          "value": [
+            1797690618.619,
+            "0.026030975"
+          ]
+        }
+      ]
+    },
+    "workload_memory_mib": {
+      "resultType": "vector",
+      "result": [
+        {
+          "metric": {
+            "namespace": "gs-live-demo-11e2762b-prod"
+          },
+          "value": [
+            1797690618.649,
+            "16.8828125"
+          ]
+        }
+      ]
+    },
+    "traefik_rps_by_service": {
+      "resultType": "vector",
+      "result": [
+        {
+          "metric": {
+            "code": "200",
+            "service": "gs-live-demo-11e2762b-prod-app-80@kubernetes"
+          },
+          "value": [
+            1797690618.679,
+            "2.6564666666666663"
+          ]
+        },
+        {
+          "metric": {
+            "code": "502",
+            "service": "gs-live-demo-11e2762b-prod-app-80@kubernetes"
+          },
+          "value": [
+            1797690618.679,
+            "0"
+          ]
+        },
+        {
+          "metric": {
+            "code": "499",
+            "service": "gs-live-demo-11e2762b-prod-app-80@kubernetes"
+          },
+          "value": [
+            1797690618.679,
+            "0"
+          ]
+        }
+      ]
+    },
+    "traefik_requests_total": {
+      "resultType": "vector",
+      "result": [
+        {
+          "metric": {
+            "code": "200",
+            "service": "gs-live-demo-11e2762b-prod-app-80@kubernetes"
+          },
+          "value": [
+            1797690618.718,
+            "245"
+          ]
+        },
+        {
+          "metric": {
+            "code": "502",
+            "service": "gs-live-demo-11e2762b-prod-app-80@kubernetes"
+          },
+          "value": [
+            1797690618.718,
+            "1"
+          ]
+        },
+        {
+          "metric": {
+            "code": "499",
+            "service": "gs-live-demo-11e2762b-prod-app-80@kubernetes"
+          },
+          "value": [
+            1797690618.718,
+            "1"
+          ]
+        }
+      ]
+    },
+    "kube_pod_restarts": {
+      "resultType": "vector",
+      "result": [
+        {
+          "metric": {
+            "namespace": "gs-live-demo-11e2762b-prod"
+          },
+          "value": [
+            1797690618.748,
+            "0"
+          ]
+        }
+      ]
+    },
+    "grafana_dashboard_workload_namespaces": {
+      "resultType": "vector",
+      "result": [
+        {
+          "metric": {
+            "namespace": "gs-live-demo-11e2762b-prod"
+          },
+          "value": [
+            1797690618.779,
+            "2"
+          ]
+        }
+      ]
+    }
+  },
+  "grafana_check": {
+    "datasources_status": 200,
+    "datasources": [
+      {
+        "name": "Prometheus",
+        "type": "prometheus",
+        "url": "http://prometheus.observability.svc.cluster.local.:9090"
+      }
+    ],
+    "dashboards_status": 200,
+    "dashboards": [
+      {
+        "title": "GhostShip",
+        "uid": "bg7r4beoflfcwb",
+        "url": "/dashboards/f/bg7r4beoflfcwb/ghostship"
+      },
+      {
+        "title": "GhostShip Platform & Workloads",
+        "uid": "bg7r4bf034dfke",
+        "url": "/d/bg7r4bf034dfke/ghostship-platform-and-workloads"
+      }
+    ]
+  },
+  "kubectl_top": {
+    "gs_platform": "NAME                               CPU(cores)   MEMORY(bytes)   \nghostship-api-75978d8cf7-pk2pl     8m           129Mi           \nghostship-worker-ffd44ffc8-tfzhp   16m          103Mi           \nwake-gateway-85b6b5cc9b-nxfzk      8m           43Mi",
+    "observability": "NAME                                  CPU(cores)   MEMORY(bytes)   \ngrafana-86db6c4475-pzdk7              32m          123Mi           \nkube-state-metrics-58ff48cd84-kwjs5   2m           13Mi            \nprometheus-566c6cc776-vtffh           7m           41Mi",
+    "live_demo": "NAME                   CPU(cores)   MEMORY(bytes)   \napp-67d9c98b5b-cj42w   2m           12Mi"
+  }
+}

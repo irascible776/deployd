@@ -1,0 +1,216 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: /home/utkarsh/Desktop/host/tests/load/b02_rolling_update_and_rollback.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 40 max VUs, 1m18s max duration (incl. graceful stop):
+              * continuous_availability: 10.00 iterations/s for 48s (maxVUs: 10-40, gracefulStop: 30s)
+
+
+running (0m01.0s), 00/10 VUs, 10 complete and 0 interrupted iterations
+continuous_availability   [   2% ] 00/10 VUs  01.0s/48s  10.00 iters/s
+
+running (0m02.0s), 00/10 VUs, 20 complete and 0 interrupted iterations
+continuous_availability   [   4% ] 00/10 VUs  02.0s/48s  10.00 iters/s
+
+running (0m03.0s), 00/10 VUs, 30 complete and 0 interrupted iterations
+continuous_availability   [   6% ] 00/10 VUs  03.0s/48s  10.00 iters/s
+
+running (0m04.0s), 00/10 VUs, 40 complete and 0 interrupted iterations
+continuous_availability   [   8% ] 00/10 VUs  04.0s/48s  10.00 iters/s
+
+running (0m05.0s), 00/10 VUs, 50 complete and 0 interrupted iterations
+continuous_availability   [  10% ] 00/10 VUs  05.0s/48s  10.00 iters/s
+
+running (0m06.0s), 00/10 VUs, 60 complete and 0 interrupted iterations
+continuous_availability   [  12% ] 00/10 VUs  06.0s/48s  10.00 iters/s
+
+running (0m07.0s), 00/10 VUs, 70 complete and 0 interrupted iterations
+continuous_availability   [  15% ] 00/10 VUs  07.0s/48s  10.00 iters/s
+
+running (0m08.0s), 00/10 VUs, 80 complete and 0 interrupted iterations
+continuous_availability   [  17% ] 00/10 VUs  08.0s/48s  10.00 iters/s
+
+running (0m09.0s), 00/10 VUs, 90 complete and 0 interrupted iterations
+continuous_availability   [  19% ] 00/10 VUs  09.0s/48s  10.00 iters/s
+
+running (0m10.0s), 00/10 VUs, 100 complete and 0 interrupted iterations
+continuous_availability   [  21% ] 00/10 VUs  10.0s/48s  10.00 iters/s
+
+running (0m11.0s), 02/10 VUs, 108 complete and 0 interrupted iterations
+continuous_availability   [  23% ] 02/10 VUs  11.0s/48s  10.00 iters/s
+
+running (0m12.0s), 07/10 VUs, 113 complete and 0 interrupted iterations
+continuous_availability   [  25% ] 07/10 VUs  12.0s/48s  10.00 iters/s
+
+running (0m13.0s), 09/10 VUs, 121 complete and 0 interrupted iterations
+continuous_availability   [  27% ] 09/10 VUs  13.0s/48s  10.00 iters/s
+
+running (0m14.0s), 09/10 VUs, 131 complete and 0 interrupted iterations
+continuous_availability   [  29% ] 09/10 VUs  14.0s/48s  10.00 iters/s
+
+running (0m15.0s), 09/10 VUs, 141 complete and 0 interrupted iterations
+continuous_availability   [  31% ] 09/10 VUs  15.0s/48s  10.00 iters/s
+time="2026-12-19T19:48:06+05:30" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8080/version\": request timeout"
+time="2026-12-19T19:48:06+05:30" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8080/version\": request timeout"
+
+running (0m16.0s), 07/10 VUs, 153 complete and 0 interrupted iterations
+continuous_availability   [  33% ] 07/10 VUs  16.0s/48s  10.00 iters/s
+time="2026-12-19T19:48:06+05:30" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8080/version\": request timeout"
+time="2026-12-19T19:48:06+05:30" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8080/version\": request timeout"
+time="2026-12-19T19:48:06+05:30" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8080/version\": request timeout"
+time="2026-12-19T19:48:07+05:30" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8080/version\": request timeout"
+time="2026-12-19T19:48:07+05:30" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8080/version\": request timeout"
+
+running (0m17.0s), 02/10 VUs, 168 complete and 0 interrupted iterations
+continuous_availability   [  35% ] 02/10 VUs  17.0s/48s  10.00 iters/s
+time="2026-12-19T19:48:07+05:30" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8080/version\": request timeout"
+time="2026-12-19T19:48:07+05:30" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8080/version\": request timeout"
+
+running (0m18.0s), 00/10 VUs, 180 complete and 0 interrupted iterations
+continuous_availability   [  37% ] 00/10 VUs  18.0s/48s  10.00 iters/s
+
+running (0m19.0s), 00/10 VUs, 190 complete and 0 interrupted iterations
+continuous_availability   [  40% ] 00/10 VUs  19.0s/48s  10.00 iters/s
+
+running (0m20.0s), 00/10 VUs, 200 complete and 0 interrupted iterations
+continuous_availability   [  42% ] 00/10 VUs  20.0s/48s  10.00 iters/s
+
+running (0m21.0s), 00/10 VUs, 210 complete and 0 interrupted iterations
+continuous_availability   [  44% ] 00/10 VUs  21.0s/48s  10.00 iters/s
+
+running (0m22.0s), 00/10 VUs, 220 complete and 0 interrupted iterations
+continuous_availability   [  46% ] 00/10 VUs  22.0s/48s  10.00 iters/s
+
+running (0m23.0s), 00/10 VUs, 230 complete and 0 interrupted iterations
+continuous_availability   [  48% ] 00/10 VUs  23.0s/48s  10.00 iters/s
+
+running (0m24.0s), 00/10 VUs, 240 complete and 0 interrupted iterations
+continuous_availability   [  50% ] 00/10 VUs  24.0s/48s  10.00 iters/s
+
+running (0m25.0s), 00/10 VUs, 250 complete and 0 interrupted iterations
+continuous_availability   [  52% ] 00/10 VUs  25.0s/48s  10.00 iters/s
+
+running (0m26.0s), 00/10 VUs, 260 complete and 0 interrupted iterations
+continuous_availability   [  54% ] 00/10 VUs  26.0s/48s  10.00 iters/s
+
+running (0m27.0s), 00/10 VUs, 270 complete and 0 interrupted iterations
+continuous_availability   [  56% ] 00/10 VUs  27.0s/48s  10.00 iters/s
+
+running (0m28.0s), 00/10 VUs, 280 complete and 0 interrupted iterations
+continuous_availability   [  58% ] 00/10 VUs  28.0s/48s  10.00 iters/s
+
+running (0m29.0s), 00/10 VUs, 290 complete and 0 interrupted iterations
+continuous_availability   [  60% ] 00/10 VUs  29.0s/48s  10.00 iters/s
+
+running (0m30.0s), 00/10 VUs, 300 complete and 0 interrupted iterations
+continuous_availability   [  62% ] 00/10 VUs  30.0s/48s  10.00 iters/s
+
+running (0m31.0s), 00/10 VUs, 310 complete and 0 interrupted iterations
+continuous_availability   [  65% ] 00/10 VUs  31.0s/48s  10.00 iters/s
+
+running (0m32.0s), 00/10 VUs, 320 complete and 0 interrupted iterations
+continuous_availability   [  67% ] 00/10 VUs  32.0s/48s  10.00 iters/s
+
+running (0m33.0s), 00/10 VUs, 330 complete and 0 interrupted iterations
+continuous_availability   [  69% ] 00/10 VUs  33.0s/48s  10.00 iters/s
+
+running (0m34.0s), 00/10 VUs, 340 complete and 0 interrupted iterations
+continuous_availability   [  71% ] 00/10 VUs  34.0s/48s  10.00 iters/s
+
+running (0m35.0s), 00/10 VUs, 350 complete and 0 interrupted iterations
+continuous_availability   [  73% ] 00/10 VUs  35.0s/48s  10.00 iters/s
+
+running (0m36.0s), 00/10 VUs, 360 complete and 0 interrupted iterations
+continuous_availability   [  75% ] 00/10 VUs  36.0s/48s  10.00 iters/s
+
+running (0m37.0s), 00/10 VUs, 370 complete and 0 interrupted iterations
+continuous_availability   [  77% ] 00/10 VUs  37.0s/48s  10.00 iters/s
+
+running (0m38.0s), 02/10 VUs, 378 complete and 0 interrupted iterations
+continuous_availability   [  79% ] 02/10 VUs  38.0s/48s  10.00 iters/s
+
+running (0m39.0s), 07/10 VUs, 383 complete and 0 interrupted iterations
+continuous_availability   [  81% ] 07/10 VUs  39.0s/48s  10.00 iters/s
+
+running (0m40.0s), 10/11 VUs, 389 complete and 0 interrupted iterations
+continuous_availability   [  83% ] 10/11 VUs  40.0s/48s  10.00 iters/s
+
+running (0m41.0s), 10/11 VUs, 399 complete and 0 interrupted iterations
+continuous_availability   [  85% ] 10/11 VUs  41.0s/48s  10.00 iters/s
+
+running (0m42.0s), 10/11 VUs, 409 complete and 0 interrupted iterations
+continuous_availability   [  87% ] 10/11 VUs  42.0s/48s  10.00 iters/s
+time="2026-12-19T19:48:33+05:30" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8080/version\": request timeout"
+time="2026-12-19T19:48:33+05:30" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8080/version\": request timeout"
+
+running (0m43.0s), 08/11 VUs, 421 complete and 0 interrupted iterations
+continuous_availability   [  90% ] 08/11 VUs  43.0s/48s  10.00 iters/s
+time="2026-12-19T19:48:33+05:30" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8080/version\": request timeout"
+time="2026-12-19T19:48:33+05:30" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8080/version\": request timeout"
+time="2026-12-19T19:48:33+05:30" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8080/version\": request timeout"
+time="2026-12-19T19:48:34+05:30" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8080/version\": request timeout"
+time="2026-12-19T19:48:34+05:30" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8080/version\": request timeout"
+
+running (0m44.0s), 03/11 VUs, 436 complete and 0 interrupted iterations
+continuous_availability   [  92% ] 03/11 VUs  44.0s/48s  10.00 iters/s
+time="2026-12-19T19:48:34+05:30" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8080/version\": request timeout"
+time="2026-12-19T19:48:34+05:30" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8080/version\": request timeout"
+time="2026-12-19T19:48:34+05:30" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8080/version\": request timeout"
+
+running (0m45.0s), 00/11 VUs, 449 complete and 0 interrupted iterations
+continuous_availability   [  94% ] 00/11 VUs  45.0s/48s  10.00 iters/s
+
+running (0m46.0s), 00/11 VUs, 459 complete and 0 interrupted iterations
+continuous_availability   [  96% ] 00/11 VUs  46.0s/48s  10.00 iters/s
+
+running (0m47.0s), 00/11 VUs, 469 complete and 0 interrupted iterations
+continuous_availability   [  98% ] 00/11 VUs  47.0s/48s  10.00 iters/s
+
+running (0m48.0s), 00/11 VUs, 479 complete and 0 interrupted iterations
+continuous_availability   [ 100% ] 00/11 VUs  48.0s/48s  10.00 iters/s
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 480    9.998662/s
+    checks_succeeded...: 95.20% 457 out of 480
+    checks_failed......: 4.79%  23 out of 480
+
+    ✗ status is 200
+      ↳  95% — ✓ 457 / ✗ 23
+
+    CUSTOM
+    non_200_responses..............: 23     0.479103/s
+    version_v1_responses...........: 103    2.145546/s
+    version_v2_responses...........: 354    7.374013/s
+
+    HTTP
+    http_req_duration..............: avg=202.87ms min=873.02µs med=5.16ms max=5s     p(90)=9.17ms  p(95)=11.89ms
+      { expected_response:true }...: avg=5.15ms   min=1.64ms   med=5.02ms max=29.3ms p(90)=7.99ms  p(95)=9.53ms 
+    http_req_failed................: 4.79%  23 out of 480
+    http_reqs......................: 480    9.998662/s
+
+    EXECUTION
+    dropped_iterations.............: 1      0.020831/s
+    iteration_duration.............: avg=203.46ms min=1.06ms   med=5.67ms max=5s     p(90)=10.44ms p(95)=14.01ms
+    iterations.....................: 480    9.998662/s
+    vus............................: 0      min=0         max=10
+    vus_max........................: 11     min=10        max=11
+
+    NETWORK
+    data_received..................: 114 kB 2.4 kB/s
+    data_sent......................: 41 kB  860 B/s
+
+
+
+
+running (0m48.0s), 00/11 VUs, 480 complete and 0 interrupted iterations
+continuous_availability ✓ [ 100% ] 00/11 VUs  48s  10.00 iters/s

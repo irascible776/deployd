@@ -1,0 +1,40 @@
+# Environment files and local secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+
+# Terraform local state and variables
+infra/terraform/.terraform/
+infra/terraform/*.tfstate
+infra/terraform/*.tfstate.*
+infra/terraform/*.tfvars
+!infra/terraform/terraform.tfvars.example
+infra/terraform/tfplan
+
+# Local kubeconfigs, certs, and keys
+*.kubeconfig
+kubeconfig*
+*.pem
+*.key
+.local/
+
+# OS / editors
+.DS_Store
+*.swp
+
+# Local personal files (do not publish)
+Utkarsh_23it166sde.pdf
+

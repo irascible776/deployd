@@ -1,0 +1,51 @@
+{{- if .Values.wakeGateway.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wake-gateway
+  namespace: {{ .Values.namespace }}
+spec:
+  replicas: {{ .Values.wakeGateway.replicas }}
+  selector:
+    matchLabels:
+      app: wake-gateway
+  template:
+    metadata:
+      labels:
+        app: wake-gateway
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: wake-gateway
+          image: "{{ .Values.wakeGateway.image.repository }}:{{ .Values.wakeGateway.image.tag }}"
+          imagePullPolicy: {{ .Values.wakeGateway.image.pullPolicy }}
+          env:
+            - name: CONTROL_PLANE_URL
+              value: "http://ghostship-api.{{ .Values.namespace }}.svc.cluster.local.:{{ .Values.api.port }}"
+            - name: INTERNAL_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingSecretName }}
+                  key: INTERNAL_API_TOKEN
+          ports:
+            - containerPort: {{ .Values.wakeGateway.port }}
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: {{ .Values.wakeGateway.port }}
+          resources:
+            {{- toYaml .Values.wakeGateway.resources | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: wake-gateway
+  namespace: {{ .Values.namespace }}
+spec:
+  selector:
+    app: wake-gateway
+  ports:
+    - port: {{ .Values.wakeGateway.port }}
+      targetPort: {{ .Values.wakeGateway.port }}
+{{- end }}
+
