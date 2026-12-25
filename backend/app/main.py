@@ -63,7 +63,10 @@ from app.monitoring.metrics_registry import (
     JOBS_RUNNING,
     render_prometheus_metrics,
 )
-from app.monitoring.prometheus_client import fetch_environment_metrics_summary
+from app.monitoring.prometheus_client import (
+    fetch_environment_memory_history,
+    fetch_environment_metrics_summary,
+)
 from app.orchestrator.kubernetes_client import KubernetesClientAdapter
 from app.orchestrator.manifest_builder import (
     build_deterministic_hostname,
@@ -1160,6 +1163,25 @@ def get_environment_metrics(
     return fetch_environment_metrics_summary(
         settings.prometheus_base_url,
         env.namespace,
+        timeout_seconds=settings.prometheus_timeout_seconds,
+    )
+
+
+@app.get("/api/v1/environments/{environment_id}/metrics/history")
+def get_environment_metrics_history(
+    environment_id: uuid.UUID,
+    window_seconds: int = Query(default=1800, ge=300, le=86400),
+    step_seconds: int = Query(default=120, ge=30, le=3600),
+    user: User = Depends(get_current_operator),
+    db_session: Session = Depends(get_db_session),
+) -> dict[str, Any]:
+    settings = get_settings()
+    env, _ = _get_owned_environment(db_session, environment_id, user)
+    return fetch_environment_memory_history(
+        settings.prometheus_base_url,
+        env.namespace,
+        window_seconds=window_seconds,
+        step_seconds=step_seconds,
         timeout_seconds=settings.prometheus_timeout_seconds,
     )
 

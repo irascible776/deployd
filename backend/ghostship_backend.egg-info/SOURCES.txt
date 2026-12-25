@@ -47,3 +47,7 @@ ghostship_backend.egg-info/SOURCES.txt
 ghostship_backend.egg-info/dependency_links.txt
 ghostship_backend.egg-info/requires.txt
 ghostship_backend.egg-info/top_level.txt
+tests/test_comprehensive_e2e.py
+tests/test_integration_k3d_e2e.py
+tests/test_integration_postgres.py
+tests/test_unit_core.py

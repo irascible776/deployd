@@ -1,5 +1,4 @@
 """Standalone Ghost Mode wake gateway proxy (F5 / M9).
-
 Routes requests for opt-in hibernating apps:
 - Running -> forwards request to the app's Kubernetes Service and tracks activity/in-flight count.
 - Sleeping / Waking -> triggers ONE single-flight wake job via control plane, returns wake HTML

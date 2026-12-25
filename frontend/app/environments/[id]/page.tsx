@@ -1,27 +1,51 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
 import {
+  EnvironmentMemoryHistory,
   EnvironmentMetricsSummary,
   EnvironmentVariableRow,
+  GRAFANA_URL,
   GhostShipDeployment,
   GhostShipEnvironment,
+  GhostShipProject,
   GhostShipRevision,
+  formatRelativeTimestamp,
+  isEnvironmentPaused,
   requestGhostShipApi,
 } from "@/lib/ghostship_api";
 import { StatusBadge } from "@/components/status_badge";
 import { LiveLogPanel } from "@/components/live_log_panel";
+import { MemoryAreaChart } from "@/components/memory_area_chart";
+import { ConfirmRemoveModal } from "@/components/confirm_remove_modal";
+
+type DetailTab = "overview" | "logs" | "env" | "deploys";
+
+interface BuildRow {
+  id: string;
+  workflow_run_id: number;
+  commit_sha: string;
+  status: string;
+  pr_number: number | null;
+  run_url: string | null;
+}
 
 export default function EnvironmentDetailPage() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const envId = params.id;
 
+  const [activeTab, setActiveTab] = useState<DetailTab>("overview");
+  const [project, setProject] = useState<GhostShipProject | null>(null);
+  const [projectEnvs, setProjectEnvs] = useState<GhostShipEnvironment[]>([]);
   const [env, setEnv] = useState<GhostShipEnvironment | null>(null);
   const [deployments, setDeployments] = useState<GhostShipDeployment[]>([]);
   const [revisions, setRevisions] = useState<GhostShipRevision[]>([]);
   const [variables, setVariables] = useState<EnvironmentVariableRow[]>([]);
   const [metrics, setMetrics] = useState<EnvironmentMetricsSummary | null>(null);
+  const [memoryHistory, setMemoryHistory] = useState<EnvironmentMemoryHistory | null>(null);
+  const [builds, setBuilds] = useState<BuildRow[]>([]);
   const [selectedDeploymentId, setSelectedDeploymentId] = useState<string | null>(null);
 
   const [imageRef, setImageRef] = useState("");
@@ -39,22 +63,32 @@ export default function EnvironmentDetailPage() {
   const [hpaTarget, setHpaTarget] = useState("60");
   const [idleThreshold, setIdleThreshold] = useState("1800");
   const [autoRepair, setAutoRepair] = useState(false);
-  const [policyInitialized, setPolicyInitialized] = useState(false);
-  const [builds, setBuilds] = useState<Array<{ id: string; workflow_run_id: number; commit_sha: string; status: string; pr_number: number | null; run_url: string | null }>>([]);
+
+  const policyInitializedRef = useRef<string | null>(null);
+  const [copiedUrl, setCopiedUrl] = useState(false);
+  const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
+  const [busyAction, setBusyAction] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const refreshAll = useCallback(async () => {
     try {
-      const [envData, depData, revData, varData, metricsData] = await Promise.all([
-        requestGhostShipApi<GhostShipEnvironment>(`/api/v1/environments/${envId}`),
-        requestGhostShipApi<GhostShipDeployment[]>(`/api/v1/environments/${envId}/deployments`),
-        requestGhostShipApi<GhostShipRevision[]>(`/api/v1/environments/${envId}/revisions`),
-        requestGhostShipApi<EnvironmentVariableRow[]>(`/api/v1/environments/${envId}/variables`),
-        requestGhostShipApi<EnvironmentMetricsSummary>(`/api/v1/environments/${envId}/metrics`),
-      ]);
+      const [envData, depData, revData, varData, metricsData, historyData] =
+        await Promise.all([
+          requestGhostShipApi<GhostShipEnvironment>(`/api/v1/environments/${envId}`),
+          requestGhostShipApi<GhostShipDeployment[]>(`/api/v1/environments/${envId}/deployments`),
+          requestGhostShipApi<GhostShipRevision[]>(`/api/v1/environments/${envId}/revisions`),
+          requestGhostShipApi<EnvironmentVariableRow[]>(`/api/v1/environments/${envId}/variables`),
+          requestGhostShipApi<EnvironmentMetricsSummary>(`/api/v1/environments/${envId}/metrics`).catch(
+            () => null,
+          ),
+          requestGhostShipApi<EnvironmentMemoryHistory>(
+            `/api/v1/environments/${envId}/metrics/history`,
+          ).catch(() => null),
+        ]);
+
       setEnv(envData);
-      if (!policyInitialized) {
+      if (policyInitializedRef.current !== envData.id) {
         setScalingMode(envData.scaling_mode);
         setCpuReq(String(envData.cpu_request_millicores));
         setCpuLim(String(envData.cpu_limit_millicores));
@@ -66,58 +100,107 @@ export default function EnvironmentDetailPage() {
         setHpaTarget(String(envData.hpa_target_cpu_percent));
         setIdleThreshold(String(envData.idle_threshold_seconds));
         setAutoRepair(envData.auto_repair_drift);
-        setPolicyInitialized(true);
+        policyInitializedRef.current = envData.id;
       }
-      const buildRows = await requestGhostShipApi<Array<{ id: string; workflow_run_id: number; commit_sha: string; status: string; pr_number: number | null; run_url: string | null }>>(
-        `/api/v1/projects/${envData.project_id}/builds`,
-      );
+
+      const [projectData, envsData, buildRows] = await Promise.all([
+        requestGhostShipApi<GhostShipProject>(`/api/v1/projects/${envData.project_id}`),
+        requestGhostShipApi<GhostShipEnvironment[]>(
+          `/api/v1/projects/${envData.project_id}/environments`,
+        ),
+        requestGhostShipApi<BuildRow[]>(`/api/v1/projects/${envData.project_id}/builds`),
+      ]);
+
+      setProject(projectData);
+      setProjectEnvs(envsData);
       setBuilds(buildRows);
       setDeployments(depData);
       setRevisions(revData);
       setVariables(varData);
       setMetrics(metricsData);
-      if (!selectedDeploymentId && depData.length > 0) {
-        setSelectedDeploymentId(depData[0].id);
-      }
+      setMemoryHistory(historyData);
+      setSelectedDeploymentId((current) =>
+        current || (depData.length > 0 ? depData[0].id : null),
+      );
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load environment");
+      const status = (err as { status?: number }).status;
+      if (status === 401) {
+        router.push("/");
+        return;
+      }
+      setError(err instanceof Error ? err.message : "Could not load project");
     }
-  }, [envId, selectedDeploymentId]);
+  }, [envId, router]);
 
   useEffect(() => {
     void refreshAll();
-    const timer = setInterval(() => void refreshAll(), 5000);
+    const timer = setInterval(() => void refreshAll(), 6000);
     return () => clearInterval(timer);
   }, [refreshAll]);
 
+  async function handleCopyUrl() {
+    if (!env) return;
+    try {
+      await navigator.clipboard.writeText(env.url);
+      setCopiedUrl(true);
+      setTimeout(() => setCopiedUrl(false), 1800);
+    } catch {
+      setMessage("Copy unavailable — select the URL manually.");
+    }
+  }
+
+  async function handleLifecycleAction(action: "restart" | "stop" | "start") {
+    setBusyAction(action);
+    setError(null);
+    try {
+      await requestGhostShipApi(`/api/v1/environments/${envId}/${action}`, {
+        method: "POST",
+      });
+      const label =
+        action === "stop" ? "Pause" : action === "start" ? "Resume" : "Restart";
+      setMessage(`${label} requested.`);
+      await refreshAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : `${action} failed`);
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  async function handleConfirmRemove() {
+    if (!env) return;
+    setBusyAction("remove");
+    setError(null);
+    try {
+      await requestGhostShipApi(`/api/v1/projects/${env.project_id}`, {
+        method: "DELETE",
+      });
+      setConfirmRemoveOpen(false);
+      router.push("/");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not remove project");
+      setBusyAction(null);
+    }
+  }
+
   async function handleDeploy(event: FormEvent) {
     event.preventDefault();
+    setBusyAction("deploy");
     setError(null);
     try {
       const res = await requestGhostShipApi<{ deployment_id: string }>(
         `/api/v1/environments/${envId}/deploy`,
-        { method: "POST", body: JSON.stringify({ image_ref: imageRef }) },
+        { method: "POST", body: JSON.stringify({ image_ref: imageRef.trim() }) },
       );
       setSelectedDeploymentId(res.deployment_id);
-      setMessage(`Deployment queued (${res.deployment_id})`);
+      setImageRef("");
+      setMessage("Deploy queued.");
       await refreshAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Deploy failed");
-    }
-  }
-
-  async function triggerLifecycleAction(action: "restart" | "stop" | "start" | "delete") {
-    setError(null);
-    try {
-      const method = action === "delete" ? "DELETE" : "POST";
-      await requestGhostShipApi(`/api/v1/environments/${envId}/${action === "delete" ? "" : action}`, {
-        method,
-      });
-      setMessage(`${action.toUpperCase()} requested`);
-      await refreshAll();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : `${action} failed`);
+    } finally {
+      setBusyAction(null);
     }
   }
 
@@ -129,7 +212,7 @@ export default function EnvironmentDetailPage() {
         { method: "POST", body: JSON.stringify({ revision_id: revisionId }) },
       );
       setSelectedDeploymentId(res.deployment_id);
-      setMessage(`Manual rollback queued to revision ${revisionId.slice(0, 8)}`);
+      setMessage("Rollback queued.");
       await refreshAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Rollback failed");
@@ -142,18 +225,22 @@ export default function EnvironmentDetailPage() {
     try {
       await requestGhostShipApi(`/api/v1/environments/${envId}/variables`, {
         method: "POST",
-        body: JSON.stringify({ key: varKey, value: varValue, kind: varKind }),
+        body: JSON.stringify({
+          key: varKey.trim().toUpperCase(),
+          value: varValue,
+          kind: varKind,
+        }),
       });
       setVarKey("");
       setVarValue("");
-      setMessage("Variable saved (redeploy to apply to Pods).");
+      setMessage("Variable saved. Redeploy to apply changes.");
       await refreshAll();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Save variable failed");
+      setError(err instanceof Error ? err.message : "Could not save variable");
     }
   }
 
-  async function handleSaveScalingMode() {
+  async function handleSaveScalingPolicy() {
     setError(null);
     try {
       await requestGhostShipApi(`/api/v1/environments/${envId}/resources`, {
@@ -172,232 +259,606 @@ export default function EnvironmentDetailPage() {
           auto_repair_drift: autoRepair,
         }),
       });
-      setMessage(`Resources & policy saved (mode='${scalingMode}'). Redeploy to apply pod resource changes.`);
+      setMessage("Settings saved. Redeploy to apply pod resource changes.");
       await refreshAll();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update resources & scaling mode");
+      setError(err instanceof Error ? err.message : "Could not save settings");
     }
   }
 
   if (!env) {
-    return <p className="text-sm text-slate-400">Loading environment…</p>;
+    return <p className="text-sm text-muted">Loading project…</p>;
   }
 
+  const paused = isEnvironmentPaused(env.desired_state, env.observed_status);
+  const displayName = project?.slug || env.hostname;
+  const cpuText = metrics?.cpu_millicores != null ? `${metrics.cpu_millicores}m` : "Unavailable";
+  const memText = metrics?.memory_mib != null ? `${metrics.memory_mib} MiB` : "Unavailable";
+  const rpsText =
+    metrics?.requests_per_second != null ? `${metrics.requests_per_second}/s` : "Unavailable";
+  const err5xxText =
+    metrics?.http_5xx_ratio != null
+      ? `${(metrics.http_5xx_ratio * 100).toFixed(2)}%`
+      : "Unavailable";
+  const restartsText = metrics?.pod_restarts != null ? `${metrics.pod_restarts}` : "Unavailable";
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <a href="/" className="text-xs text-cyan-400 hover:underline">
-            ← All projects
-          </a>
-          <div className="mt-1 flex items-center gap-3">
-            <h1 className="text-2xl font-semibold text-white">
-              {env.hostname}
-            </h1>
-            <StatusBadge status={env.observed_status} stale={env.observation_stale} />
-          </div>
-          <p className="mt-1 text-xs text-slate-400">
-            Namespace: <code>{env.namespace}</code> · URL:{" "}
-            <a href={env.url} target="_blank" rel="noreferrer" className="text-cyan-300 hover:underline">
-              {env.url}
-            </a>{" "}
-            · Generation: {env.observed_generation}/{env.desired_generation} · Mode:{" "}
-            <code>{env.scaling_mode}</code>
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <button onClick={() => void triggerLifecycleAction("restart")} className="rounded border border-slate-700 px-3 py-1.5 text-xs hover:bg-slate-900">Restart</button>
-          <button onClick={() => void triggerLifecycleAction("stop")} className="rounded border border-amber-700 px-3 py-1.5 text-xs text-amber-200 hover:bg-amber-950/60">Stop</button>
-          <button onClick={() => void triggerLifecycleAction("start")} className="rounded border border-emerald-700 px-3 py-1.5 text-xs text-emerald-200 hover:bg-emerald-950/60">Start</button>
-          <button onClick={() => void triggerLifecycleAction("delete")} className="rounded border border-rose-700 px-3 py-1.5 text-xs text-rose-200 hover:bg-rose-950/60">Delete</button>
-        </div>
-      </div>
-
-      {message && <div className="rounded border border-emerald-700/60 bg-emerald-950/50 p-3 text-xs text-emerald-200">{message}</div>}
-      {error && <div className="rounded border border-rose-700/60 bg-rose-950/50 p-3 text-xs text-rose-200">{error}</div>}
-
-      <div className="grid gap-3 md:grid-cols-5">
-        <MetricCard label="CPU" value={metrics?.cpu_millicores != null ? `${metrics.cpu_millicores}m` : "Unavailable"} />
-        <MetricCard label="RAM" value={metrics?.memory_mib != null ? `${metrics.memory_mib} MiB` : "Unavailable"} />
-        <MetricCard label="RPS" value={metrics?.requests_per_second != null ? `${metrics.requests_per_second}` : "Unavailable"} />
-        <MetricCard label="5xx Ratio" value={metrics?.http_5xx_ratio != null ? `${(metrics.http_5xx_ratio * 100).toFixed(2)}%` : "Unavailable"} />
-        <MetricCard label="Restarts" value={metrics?.pod_restarts != null ? `${metrics.pod_restarts}` : "Unavailable"} />
-      </div>
-
-      {env.drift_summary.length > 0 && (
-        <section className="rounded-lg border border-amber-700/60 bg-amber-950/30 p-4 text-xs text-amber-200">
-          <h2 className="mb-1 font-semibold">Drift Detected ({env.drift_summary.length} owned field(s))</h2>
-          <ul className="list-disc pl-5 space-y-0.5">
-            {env.drift_summary.map((d, i) => (
-              <li key={i}>
-                <code>{d.field}</code>: desired=<code>{String(d.desired)}</code>, actual=<code>{String(d.actual)}</code>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <div className="grid gap-4 md:grid-cols-2">
-        <section className="rounded-lg border border-slate-800 bg-slate-950 p-4">
-          <h2 className="mb-2 text-sm font-semibold text-white">Deploy Immutable Image Digest</h2>
-          <form onSubmit={handleDeploy} className="flex gap-2">
-            <input
-              value={imageRef}
-              onChange={(e) => setImageRef(e.target.value)}
-              placeholder="ghcr.io/org/app@sha256:..."
-              className="flex-1 rounded border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-mono"
-              required
-            />
-            <button type="submit" className="rounded bg-cyan-500 px-4 py-2 text-xs font-medium text-slate-950 hover:bg-cyan-400">
-              Deploy
-            </button>
-          </form>
-        </section>
-
-        <section className="rounded-lg border border-slate-800 bg-slate-950 p-4 space-y-2">
-          <h2 className="text-sm font-semibold text-white">Resources, Drift & Scaling Policy</h2>
-          <div className="flex items-center gap-2">
-            <select
-              value={scalingMode}
-              onChange={(e) => setScalingMode(e.target.value as "fixed" | "hibernate" | "hpa")}
-              className="flex-1 rounded border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs"
+    <div className="space-y-5">
+      {/* Header Bento tile */}
+      <section className="bento-tile tile-lagoon space-y-5 p-6 sm:p-7">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0 space-y-2">
+            <a
+              href="/"
+              className="inline-block text-xs text-muted hover:text-[#dce9eb]"
             >
-              <option value="fixed">Fixed Replicas</option>
-              <option value="hibernate">Ghost Mode (Scale-to-Zero + Single-Flight Wake)</option>
-              <option value="hpa">CPU HPA (mutually exclusive with Ghost Mode)</option>
-            </select>
-            <button onClick={() => void handleSaveScalingMode()} className="rounded border border-cyan-600 px-4 py-1.5 text-xs text-cyan-200 hover:bg-cyan-950/60">
-              Save Policy
+              ← Back to bento
+            </a>
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="text-2xl font-semibold tracking-tight text-[#ebf5f7]">
+                {displayName}
+              </h1>
+              <StatusBadge
+                status={env.observed_status}
+                stale={env.observation_stale}
+              />
+              {projectEnvs.length > 1 && (
+                <select
+                  value={env.id}
+                  onChange={(event) => router.push(`/environments/${event.target.value}`)}
+                  className="bento-input rounded-full py-1 text-xs"
+                  style={{ width: "auto" }}
+                >
+                  {projectEnvs.map((candidate) => (
+                    <option key={candidate.id} value={candidate.id}>
+                      {candidate.kind === "preview"
+                        ? `PR #${candidate.pr_number} preview`
+                        : `Production (${candidate.external_key})`}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <a
+                href={env.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-mono text-link-soft hover:underline"
+              >
+                {env.url} ↗
+              </a>
+              <button
+                type="button"
+                onClick={() => void handleCopyUrl()}
+                className="pill-btn px-2.5 py-1"
+              >
+                {copiedUrl ? "Copied" : "Copy"}
+              </button>
+              <span className="text-subtle">
+                · {formatRelativeTimestamp(env.last_observed_at)}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={busyAction !== null}
+              onClick={() => void handleLifecycleAction(paused ? "start" : "stop")}
+              className="pill-btn"
+            >
+              {paused ? "Resume" : "Pause"}
+            </button>
+            <button
+              type="button"
+              disabled={busyAction !== null}
+              onClick={() => void handleLifecycleAction("restart")}
+              className="pill-btn"
+            >
+              Restart
+            </button>
+            <button
+              type="button"
+              disabled={busyAction !== null}
+              onClick={() => setConfirmRemoveOpen(true)}
+              className="pill-danger"
+            >
+              Remove
             </button>
           </div>
-          <div className="grid grid-cols-3 gap-2 text-[11px]">
-            <label className="text-slate-400">CPU req (m)<input type="number" value={cpuReq} onChange={(e) => setCpuReq(e.target.value)} className="mt-0.5 w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-white" /></label>
-            <label className="text-slate-400">CPU lim (m)<input type="number" value={cpuLim} onChange={(e) => setCpuLim(e.target.value)} className="mt-0.5 w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-white" /></label>
-            <label className="text-slate-400">Replicas<input type="number" value={replicasInput} onChange={(e) => setReplicasInput(e.target.value)} className="mt-0.5 w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-white" /></label>
-            <label className="text-slate-400">RAM req (Mi)<input type="number" value={memReq} onChange={(e) => setMemReq(e.target.value)} className="mt-0.5 w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-white" /></label>
-            <label className="text-slate-400">RAM lim (Mi)<input type="number" value={memLim} onChange={(e) => setMemLim(e.target.value)} className="mt-0.5 w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-white" /></label>
-            <label className="text-slate-400">Idle sec<input type="number" value={idleThreshold} onChange={(e) => setIdleThreshold(e.target.value)} className="mt-0.5 w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-white" /></label>
-            <label className="text-slate-400">HPA min<input type="number" value={hpaMin} onChange={(e) => setHpaMin(e.target.value)} className="mt-0.5 w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-white" /></label>
-            <label className="text-slate-400">HPA max<input type="number" value={hpaMax} onChange={(e) => setHpaMax(e.target.value)} className="mt-0.5 w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-white" /></label>
-            <label className="text-slate-400">HPA CPU %<input type="number" value={hpaTarget} onChange={(e) => setHpaTarget(e.target.value)} className="mt-0.5 w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-white" /></label>
-          </div>
-          <label className="flex items-center gap-2 text-xs text-slate-300">
-            <input type="checkbox" checked={autoRepair} onChange={(e) => setAutoRepair(e.target.checked)} />
-            Auto-repair owned-field drift via reconciler queue
-          </label>
-        </section>
-      </div>
+        </div>
 
-      <LiveLogPanel environmentId={envId} selectedDeploymentId={selectedDeploymentId} />
-
-      <div className="grid gap-4 md:grid-cols-2">
-        <section className="rounded-lg border border-slate-800 bg-slate-950 p-4">
-          <h2 className="mb-2 text-sm font-semibold text-white">Deployment History</h2>
-          <div className="space-y-2 text-xs">
-            {deployments.map((dep) => (
-              <div
-                key={dep.id}
-                onClick={() => setSelectedDeploymentId(dep.id)}
-                className={`cursor-pointer rounded border p-2.5 ${
-                  selectedDeploymentId === dep.id
-                    ? "border-cyan-600 bg-slate-900"
-                    : "border-slate-800 hover:bg-slate-900/50"
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-slate-300">gen {dep.generation} · {dep.cause}</span>
-                  <StatusBadge status={dep.status} />
-                </div>
-                {dep.error_reason && (
-                  <p className="mt-1 text-rose-300">{dep.error_reason}</p>
-                )}
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="rounded-lg border border-slate-800 bg-slate-950 p-4">
-          <h2 className="mb-2 text-sm font-semibold text-white">Retained Revisions (Rollback)</h2>
-          <div className="space-y-2 text-xs">
-            {revisions.map((rev) => (
-              <div key={rev.id} className="flex items-center justify-between gap-2 rounded border border-slate-800 p-2.5">
-                <div className="truncate font-mono text-[11px] text-slate-300">
-                  {rev.image_ref.slice(0, 48)}…
-                  {rev.known_good && (
-                    <span className="ml-2 rounded bg-emerald-950 px-1.5 py-0.5 text-emerald-300">known-good</span>
-                  )}
-                </div>
-                <button
-                  onClick={() => void handleRollback(rev.id)}
-                  className="shrink-0 rounded border border-slate-700 px-2.5 py-1 hover:bg-slate-800"
-                >
-                  Rollback
-                </button>
-              </div>
-            ))}
-          </div>
-        </section>
-      </div>
-
-      <section className="rounded-lg border border-slate-800 bg-slate-950 p-4">
-        <h2 className="mb-2 text-sm font-semibold text-white">CI Builds (GitHub Actions)</h2>
-        {builds.length === 0 ? (
-          <p className="text-xs text-slate-500">No CI builds recorded yet for this project.</p>
-        ) : (
-          <div className="space-y-1.5 text-xs">
-            {builds.map((b) => (
-              <div key={b.id} className="flex items-center justify-between rounded border border-slate-800 px-3 py-1.5 font-mono">
-                <span>
-                  run #{b.workflow_run_id} · {b.commit_sha.slice(0, 10)}
-                  {b.pr_number != null ? ` · PR #${b.pr_number}` : ""}
-                </span>
-                <div className="flex items-center gap-2">
-                  <StatusBadge status={b.status} />
-                  {b.run_url && (
-                    <a href={b.run_url} target="_blank" rel="noreferrer" className="text-cyan-400 hover:underline">
-                      Logs →
-                    </a>
-                  )}
-                </div>
-              </div>
-            ))}
+        {env.drift_summary.length > 0 && (
+          <div
+            className="rounded-2xl px-4 py-3 text-xs"
+            style={{ background: "rgba(232, 190, 140, 0.14)", color: "#edd0ad" }}
+          >
+            Settings changed outside deployd ({env.drift_summary.length} field
+            {env.drift_summary.length > 1 ? "s" : ""}). Redeploy or enable auto-repair under Deploys.
           </div>
         )}
-      </section>
 
-      <section className="rounded-lg border border-slate-800 bg-slate-950 p-4">
-        <h2 className="mb-2 text-sm font-semibold text-white">Environment Variables & Encrypted Secrets</h2>
-        <form onSubmit={handleSaveVariable} className="mb-3 grid gap-2 md:grid-cols-4">
-          <input value={varKey} onChange={(e) => setVarKey(e.target.value)} placeholder="KEY_NAME" className="rounded border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-mono" required />
-          <input value={varValue} onChange={(e) => setVarValue(e.target.value)} placeholder="Value" className="rounded border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs" required />
-          <select value={varKind} onChange={(e) => setVarKind(e.target.value as "config" | "secret")} className="rounded border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs">
-            <option value="config">ConfigMap (plain)</option>
-            <option value="secret">Secret (encrypted in DB)</option>
-          </select>
-          <button type="submit" className="rounded bg-cyan-500 px-4 py-1.5 text-xs font-medium text-slate-950 hover:bg-cyan-400">
-            Save Variable
-          </button>
-        </form>
-        <div className="space-y-1 text-xs">
-          {variables.map((v) => (
-            <div key={`${v.key}-${v.version}`} className="flex justify-between rounded border border-slate-800 px-3 py-1.5 font-mono">
-              <span>{v.key} <span className="text-slate-500">({v.kind} v{v.version})</span></span>
-              <span className="text-slate-400">{v.value}</span>
-            </div>
+        <div className="bento-inset inline-flex max-w-full gap-1 overflow-x-auto whitespace-nowrap rounded-full p-1">
+          {(
+            [
+              ["overview", "Overview"],
+              ["logs", "Logs"],
+              ["env", "Env vars"],
+              ["deploys", "Deploys"],
+            ] as Array<[DetailTab, string]>
+          ).map(([tabId, label]) => (
+            <button
+              key={tabId}
+              type="button"
+              onClick={() => setActiveTab(tabId)}
+              className={`bento-tab ${activeTab === tabId ? "bento-tab-active" : ""}`}
+            >
+              {label}
+            </button>
           ))}
         </div>
       </section>
+
+      {message && (
+        <div
+          className="rounded-2xl px-4 py-3 text-xs"
+          style={{ background: "rgba(130, 210, 190, 0.15)", color: "#a7e3d4" }}
+        >
+          {message}
+        </div>
+      )}
+      {error && (
+        <div
+          className="rounded-2xl px-4 py-3 text-xs"
+          style={{ background: "rgba(232, 135, 140, 0.18)", color: "#f0b6b8" }}
+        >
+          {error}
+        </div>
+      )}
+
+      {/* Tab: Overview */}
+      {activeTab === "overview" && (
+        <div className="grid gap-5 md:grid-cols-3">
+          <section className="bento-tile tile-lavender space-y-4 p-6 md:col-span-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div>
+                <h2 className="text-sm font-medium text-[#ebf5f7]">
+                  Memory · 30 min
+                </h2>
+                <p className="mt-0.5 text-subtle">
+                  {memoryHistory?.status === "ok"
+                    ? "Live data from Prometheus"
+                    : "Waiting for Prometheus memory history"}
+                </p>
+              </div>
+              <a
+                href={GRAFANA_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="pill-btn"
+              >
+                Grafana ↗
+              </a>
+            </div>
+            <MemoryAreaChart
+              points={memoryHistory?.points || []}
+              memoryLimitMib={env.memory_limit_mib}
+            />
+          </section>
+
+          <section className="bento-tile tile-apricot flex flex-col justify-between gap-5 p-6">
+            <div className="space-y-2.5 text-xs">
+              <div className="text-muted">Live usage</div>
+              <div className="font-mono text-xl font-semibold text-[#f3eae6]">
+                {cpuText === "Unavailable" && memText === "Unavailable"
+                  ? "Unavailable"
+                  : `${cpuText} · ${memText}`}
+              </div>
+              <div className="bento-inset space-y-1.5 p-3.5 text-xs">
+                <div className="flex justify-between">
+                  <span className="text-muted">Restarts</span>
+                  <span className="font-mono">{restartsText}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted">Requests</span>
+                  <span className="font-mono">{rpsText}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted">5xx errors</span>
+                  <span className="font-mono">{err5xxText}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted">Port</span>
+                  <span className="font-mono">{project?.default_port ?? 8000}</span>
+                </div>
+              </div>
+            </div>
+
+            <form onSubmit={handleDeploy} className="space-y-2">
+              <input
+                value={imageRef}
+                onChange={(event) => setImageRef(event.target.value)}
+                placeholder="image@sha256:..."
+                className="bento-input font-mono text-xs"
+                required
+              />
+              <button
+                type="submit"
+                disabled={busyAction !== null}
+                className="pill-primary w-full"
+              >
+                {busyAction === "deploy" ? "Queueing…" : "Deploy"}
+              </button>
+            </form>
+          </section>
+        </div>
+      )}
+
+      {/* Tab: Logs */}
+      {activeTab === "logs" && (
+        <LiveLogPanel
+          environmentId={envId}
+          deployments={deployments}
+          selectedDeploymentId={selectedDeploymentId}
+          onSelectDeployment={setSelectedDeploymentId}
+        />
+      )}
+
+      {/* Tab: Env vars (Edit / Replace only — no delete) */}
+      {activeTab === "env" && (
+        <section className="bento-tile tile-glass space-y-5 p-6">
+          <form
+            onSubmit={handleSaveVariable}
+            className="grid items-end gap-3 sm:grid-cols-12"
+          >
+            <div className="space-y-1 sm:col-span-4">
+              <label className="block pl-1 text-xs text-muted">Key</label>
+              <input
+                value={varKey}
+                onChange={(event) => setVarKey(event.target.value)}
+                placeholder="LOG_LEVEL"
+                className="bento-input font-mono"
+                required
+              />
+            </div>
+            <div className="space-y-1 sm:col-span-4">
+              <label className="block pl-1 text-xs text-muted">Value</label>
+              <input
+                value={varValue}
+                onChange={(event) => setVarValue(event.target.value)}
+                placeholder="info"
+                className="bento-input"
+                required
+              />
+            </div>
+            <div className="space-y-1 sm:col-span-2">
+              <label className="block pl-1 text-xs text-muted">Type</label>
+              <select
+                value={varKind}
+                onChange={(event) =>
+                  setVarKind(event.target.value as "config" | "secret")
+                }
+                className="bento-input"
+              >
+                <option value="config">Plain</option>
+                <option value="secret">Secret</option>
+              </select>
+            </div>
+            <div className="sm:col-span-2">
+              <button type="submit" className="pill-primary w-full">
+                Save
+              </button>
+            </div>
+          </form>
+
+          <div className="space-y-2">
+            {variables.length === 0 ? (
+              <p className="pl-1 text-xs text-subtle">No variables saved yet.</p>
+            ) : (
+              variables.map((variable) => (
+                <div
+                  key={`${variable.key}-${variable.version}`}
+                  className="bento-inset flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs"
+                >
+                  <div className="flex min-w-0 flex-wrap items-center gap-3 font-mono">
+                    <span className="text-[#ebf5f7]">{variable.key}</span>
+                    <span className="truncate text-muted">{variable.value}</span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="text-subtle">
+                      {variable.kind === "secret" ? "Secret" : "Plain"} · v{variable.version}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setVarKey(variable.key);
+                        setVarKind(variable.kind);
+                        setVarValue(
+                          variable.kind === "secret" ? "" : variable.value || "",
+                        );
+                      }}
+                      className="pill-btn px-3 py-1"
+                    >
+                      Edit
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          <p className="pl-1 text-xs text-subtle">
+            Click Edit to replace any variable&apos;s value. Secrets are encrypted in PostgreSQL and hidden here. Redeploy to apply changes.
+          </p>
+        </section>
+      )}
+
+      {/* Tab: Deploys & settings */}
+      {activeTab === "deploys" && (
+        <div className="space-y-5">
+          <section className="bento-tile tile-glass space-y-3 p-6">
+            <h2 className="text-sm font-medium text-[#ebf5f7]">
+              Retained versions (rollback)
+            </h2>
+            {revisions.length === 0 ? (
+              <p className="text-xs text-subtle">No deployed versions yet.</p>
+            ) : (
+              revisions.map((revision) => {
+                const isCurrent = revision.id === env.active_revision_id;
+                return (
+                  <div
+                    key={revision.id}
+                    className="bento-inset flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="truncate font-mono text-[#dce9eb]">
+                        {revision.image_ref}
+                      </div>
+                      <div className="text-subtle">
+                        {revision.known_good ? "Known good" : "Unverified"}
+                        {revision.commit_sha ? ` · ${revision.commit_sha.slice(0, 8)}` : ""}
+                      </div>
+                    </div>
+                    {isCurrent ? (
+                      <span
+                        className="rounded-full px-3 py-1"
+                        style={{
+                          background: "rgba(130, 210, 190, 0.18)",
+                          color: "#a7e3d4",
+                        }}
+                      >
+                        Current
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => void handleRollback(revision.id)}
+                        className="pill-btn"
+                      >
+                        Roll back
+                      </button>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </section>
+
+          <section className="bento-tile tile-glass space-y-3 p-6">
+            <h2 className="text-sm font-medium text-[#ebf5f7]">
+              Recent deploys
+            </h2>
+            {deployments.length === 0 ? (
+              <p className="text-xs text-subtle">No deploys yet.</p>
+            ) : (
+              deployments.map((dep) => (
+                <div
+                  key={dep.id}
+                  onClick={() => {
+                    setSelectedDeploymentId(dep.id);
+                    setActiveTab("logs");
+                  }}
+                  className="bento-inset flex cursor-pointer flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs hover:brightness-110"
+                >
+                  <div className="space-y-0.5">
+                    <div className="text-[#dce9eb]">
+                      {dep.cause.replaceAll("_", " ")} ·{" "}
+                      <span className="font-mono text-muted">gen {dep.generation}</span>
+                    </div>
+                    {dep.error_reason && (
+                      <div style={{ color: "#f0b6b8" }}>{dep.error_reason}</div>
+                    )}
+                  </div>
+                  <StatusBadge status={dep.status} />
+                </div>
+              ))
+            )}
+          </section>
+
+          {builds.length > 0 && (
+            <section className="bento-tile tile-glass space-y-3 p-6">
+              <h2 className="text-sm font-medium text-[#ebf5f7]">CI builds</h2>
+              {builds.map((build) => (
+                <div
+                  key={build.id}
+                  className="bento-inset flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs"
+                >
+                  <span className="font-mono text-muted">
+                    run #{build.workflow_run_id} · {build.commit_sha.slice(0, 10)}
+                    {build.pr_number != null ? ` · PR #${build.pr_number}` : ""}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <StatusBadge status={build.status} />
+                    {build.run_url && (
+                      <a
+                        href={build.run_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-link-soft hover:underline"
+                      >
+                        Logs ↗
+                      </a>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </section>
+          )}
+
+          <section className="bento-tile tile-glass space-y-4 p-6 text-xs">
+            <h2 className="text-sm font-medium text-[#ebf5f7]">
+              Scaling &amp; resources
+            </h2>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="space-y-1.5">
+                <span className="pl-1 text-muted">Mode</span>
+                <select
+                  value={scalingMode}
+                  onChange={(event) =>
+                    setScalingMode(event.target.value as "fixed" | "hibernate" | "hpa")
+                  }
+                  className="bento-input"
+                >
+                  <option value="fixed">Fixed replicas</option>
+                  <option value="hibernate">Sleep when idle (Ghost Mode)</option>
+                  <option value="hpa">Auto-scale by CPU (HPA)</option>
+                </select>
+              </label>
+              <label className="space-y-1.5">
+                <span className="pl-1 text-muted">Replicas</span>
+                <input
+                  type="number"
+                  value={replicasInput}
+                  onChange={(event) => setReplicasInput(event.target.value)}
+                  className="bento-input font-mono"
+                />
+              </label>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <label className="space-y-1">
+                <span className="pl-1 text-muted">CPU req (m)</span>
+                <input
+                  type="number"
+                  value={cpuReq}
+                  onChange={(event) => setCpuReq(event.target.value)}
+                  className="bento-input font-mono"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="pl-1 text-muted">CPU lim (m)</span>
+                <input
+                  type="number"
+                  value={cpuLim}
+                  onChange={(event) => setCpuLim(event.target.value)}
+                  className="bento-input font-mono"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="pl-1 text-muted">RAM req (Mi)</span>
+                <input
+                  type="number"
+                  value={memReq}
+                  onChange={(event) => setMemReq(event.target.value)}
+                  className="bento-input font-mono"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="pl-1 text-muted">RAM lim (Mi)</span>
+                <input
+                  type="number"
+                  value={memLim}
+                  onChange={(event) => setMemLim(event.target.value)}
+                  className="bento-input font-mono"
+                />
+              </label>
+            </div>
+
+            {scalingMode === "hpa" && (
+              <div className="grid grid-cols-3 gap-3">
+                <label className="space-y-1">
+                  <span className="pl-1 text-muted">Min replicas</span>
+                  <input
+                    type="number"
+                    value={hpaMin}
+                    onChange={(event) => setHpaMin(event.target.value)}
+                    className="bento-input font-mono"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="pl-1 text-muted">Max replicas</span>
+                  <input
+                    type="number"
+                    value={hpaMax}
+                    onChange={(event) => setHpaMax(event.target.value)}
+                    className="bento-input font-mono"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="pl-1 text-muted">Target CPU %</span>
+                  <input
+                    type="number"
+                    value={hpaTarget}
+                    onChange={(event) => setHpaTarget(event.target.value)}
+                    className="bento-input font-mono"
+                  />
+                </label>
+              </div>
+            )}
+
+            {scalingMode === "hibernate" && (
+              <label className="block max-w-xs space-y-1">
+                <span className="pl-1 text-muted">Idle seconds before sleep</span>
+                <input
+                  type="number"
+                  value={idleThreshold}
+                  onChange={(event) => setIdleThreshold(event.target.value)}
+                  className="bento-input font-mono"
+                />
+              </label>
+            )}
+
+            <label className="flex cursor-pointer items-center gap-2 pl-1 text-muted">
+              <input
+                type="checkbox"
+                checked={autoRepair}
+                onChange={(event) => setAutoRepair(event.target.checked)}
+              />
+              Auto-repair drift if edited outside deployd
+            </label>
+
+            <button
+              type="button"
+              onClick={() => void handleSaveScalingPolicy()}
+              className="pill-primary"
+            >
+              Save settings
+            </button>
+          </section>
+
+          <details className="bento-tile tile-glass px-6 py-4 text-xs">
+            <summary className="cursor-pointer font-medium text-muted">
+              Internal info
+            </summary>
+            <div className="mt-3 space-y-1 font-mono text-subtle">
+              <div>namespace: {env.namespace}</div>
+              <div>
+                generation: {env.observed_generation} / {env.desired_generation}
+              </div>
+              <div>desired state: {env.desired_state}</div>
+              <div>scaling mode: {env.scaling_mode}</div>
+            </div>
+          </details>
+        </div>
+      )}
+
+      <ConfirmRemoveModal
+        projectName={confirmRemoveOpen ? displayName : null}
+        busy={busyAction === "remove"}
+        onCancel={() => setConfirmRemoveOpen(false)}
+        onConfirm={() => void handleConfirmRemove()}
+      />
     </div>
   );
 }
-
-function MetricCard({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-lg border border-slate-800 bg-slate-950 p-3">
-      <div className="text-[11px] uppercase tracking-wider text-slate-400">{label}</div>
-      <div className="mt-1 text-sm font-semibold text-white">{value}</div>
-    </div>
-  );
-}
-

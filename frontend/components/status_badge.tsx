@@ -8,27 +8,45 @@ interface StatusBadgeProps {
 }
 
 export function StatusBadge({ status, stale = false }: StatusBadgeProps) {
-  let colorClasses = "bg-slate-800 text-slate-200 border-slate-700";
+  let background = "rgba(255, 255, 255, 0.10)";
+  let color = "#c8dade";
 
   if (status === "running" || status === "active" || status === "succeeded") {
-    colorClasses = "bg-emerald-950/70 text-emerald-300 border-emerald-700/60";
-  } else if (status === "updating" || status === "deploying" || status === "verifying" || status === "waking") {
-    colorClasses = "bg-cyan-950/70 text-cyan-300 border-cyan-700/60";
-  } else if (status === "sleeping" || status === "stopped" || status === "queued" || status === "pending") {
-    colorClasses = "bg-amber-950/70 text-amber-200 border-amber-700/60";
+    background = "rgba(130, 210, 190, 0.18)";
+    color = "#a7e3d4";
+  } else if (
+    status === "updating" ||
+    status === "deploying" ||
+    status === "verifying" ||
+    status === "waking"
+  ) {
+    background = "rgba(144, 178, 220, 0.20)";
+    color = "#bfd6f2";
+  } else if (
+    status === "sleeping" ||
+    status === "stopped" ||
+    status === "queued" ||
+    status === "pending"
+  ) {
+    background = "rgba(232, 190, 140, 0.18)";
+    color = "#edd0ad";
   } else if (
     status === "failed" ||
     status === "degraded" ||
     status === "rollback_failed" ||
-    status === "dead_letter"
+    status === "dead_letter" ||
+    status === "rolled_back"
   ) {
-    colorClasses = "bg-rose-950/70 text-rose-300 border-rose-700/60";
+    background = "rgba(232, 135, 140, 0.20)";
+    color = "#f0b6b8";
   }
 
   return (
-    <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${colorClasses}`}>
+    <span
+      className="inline-flex shrink-0 items-center rounded-full px-3 py-1 text-xs font-medium"
+      style={{ background, color }}
+    >
       {formatObservedEnvironmentStatus(status, stale)}
     </span>
   );
 }
-

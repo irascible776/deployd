@@ -27,8 +27,8 @@ DEMO_IMAGE_REF = (
 UI_BASE_URL = os.getenv("GHOSTSHIP_UI_URL", "http://127.0.0.1:3000")
 TRAEFIK_BASE_URL = os.getenv("GHOSTSHIP_TRAEFIK_URL", "http://127.0.0.1:8080")
 PROMETHEUS_HOST = "prometheus.localtest.me"
-OPERATOR_EMAIL = os.getenv("OPERATOR_EMAIL", "operator@localhost")
-OPERATOR_PASSWORD = os.getenv("OPERATOR_PASSWORD", "ghostship_local_admin")
+OPERATOR_EMAIL = os.getenv("OPERATOR_EMAIL", "user")
+OPERATOR_PASSWORD = os.getenv("OPERATOR_PASSWORD", "pass1234")
 SECRET_CANARY_VALUE = "ghostship-live-secret-do-not-leak"
 OUTPUT_DIR = (
     Path(__file__).resolve().parent.parent

@@ -110,9 +110,92 @@ export interface EnvironmentMetricsSummary {
   pod_restarts: number | null;
 }
 
+export interface EnvironmentMemoryHistoryPoint {
+  timestamp: number;
+  memory_mib: number;
+}
+
+export interface EnvironmentMemoryHistory {
+  status: "ok" | "unavailable";
+  namespace: string;
+  window_seconds: number;
+  step_seconds: number;
+  points: EnvironmentMemoryHistoryPoint[];
+}
+
+export const GRAFANA_URL =
+  process.env.NEXT_PUBLIC_GRAFANA_URL || "http://grafana.localtest.me:8080";
+
+export function isEnvironmentPaused(
+  desiredState: string,
+  observedStatus: string,
+): boolean {
+  return (
+    desiredState === "stopped" ||
+    desiredState === "sleeping" ||
+    observedStatus === "stopped" ||
+    observedStatus === "sleeping"
+  );
+}
+
 export function formatObservedEnvironmentStatus(status: string, stale: boolean): string {
-  const base = status.replaceAll("_", " ").toUpperCase();
-  return stale ? `${base} (STALE)` : base;
+  const friendlyMap: Record<string, string> = {
+    running: "Running",
+    active: "Running",
+    succeeded: "Succeeded",
+    stopped: "Paused",
+    sleeping: "Sleeping",
+    updating: "Updating",
+    deploying: "Deploying",
+    verifying: "Checking",
+    waking: "Waking",
+    queued: "Queued",
+    pending: "Pending",
+    deleting: "Removing",
+    deleted: "Removed",
+    failed: "Failed",
+    degraded: "Degraded",
+    rolled_back: "Rolled back",
+    rollback_failed: "Rollback failed",
+    dead_letter: "Needs retry",
+    cancelled: "Cancelled",
+  };
+  const label = friendlyMap[status] || status.replaceAll("_", " ");
+  return stale ? `${label} (stale)` : label;
+}
+
+export function formatRelativeTimestamp(iso: string | null): string {
+  if (!iso) return "Not updated yet";
+  const parsedMs = Date.parse(iso);
+  if (Number.isNaN(parsedMs)) return "Recently";
+  const diffSeconds = Math.max(0, Math.floor((Date.now() - parsedMs) / 1000));
+  if (diffSeconds < 60) return "Updated just now";
+  const diffMinutes = Math.floor(diffSeconds / 60);
+  if (diffMinutes < 60) return `Updated ${diffMinutes}m ago`;
+  const diffHours = Math.floor(diffMinutes / 60);
+  if (diffHours < 24) return `Updated ${diffHours}h ago`;
+  const diffDays = Math.floor(diffHours / 24);
+  return `Updated ${diffDays}d ago`;
+}
+
+export function buildSmoothSplinePath(
+  coords: Array<{ x: number; y: number }>,
+): string {
+  if (coords.length === 0) return "";
+  if (coords.length === 1) return `M${coords[0].x},${coords[0].y}`;
+  let d = `M${coords[0].x.toFixed(1)},${coords[0].y.toFixed(1)}`;
+  for (let i = 0; i < coords.length - 1; i += 1) {
+    const p0 = coords[Math.max(0, i - 1)];
+    const p1 = coords[i];
+    const p2 = coords[i + 1];
+    const p3 = coords[Math.min(coords.length - 1, i + 2)];
+    const cp1x = p1.x + (p2.x - p0.x) / 6;
+    const cp1y = p1.y + (p2.y - p0.y) / 6;
+    const cp2x = p2.x - (p3.x - p1.x) / 6;
+    const cp2y = p2.y - (p3.y - p1.y) / 6;
+    d += ` C${cp1x.toFixed(1)},${cp1y.toFixed(1)} ${cp2x.toFixed(1)},${cp2y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`;
+  }
+  return d;
 }
 
 export async function requestGhostShipApi<T>(

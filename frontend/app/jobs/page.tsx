@@ -33,7 +33,7 @@ export default function JobsPage() {
       setJobs(data);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load jobs");
+      setError(err instanceof Error ? err.message : "Could not load queue");
     }
   }, [stateFilter]);
 
@@ -47,7 +47,7 @@ export default function JobsPage() {
     setError(null);
     try {
       await requestGhostShipApi(`/api/v1/jobs/${jobId}/retry`, { method: "POST" });
-      setMessage(`Requeued dead-letter job ${jobId.slice(0, 8)}`);
+      setMessage(`Requeued job ${jobId.slice(0, 8)}`);
       await loadJobs();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Retry failed");
@@ -56,81 +56,99 @@ export default function JobsPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold text-white">Job Queue & Dead-Letter Inspector</h1>
-          <p className="text-xs text-slate-400">
-            PostgreSQL durable queue (`FOR UPDATE SKIP LOCKED`), lease epochs, attempts, and manual retries.
+      <div className="flex flex-wrap items-center justify-between gap-3 px-1">
+        <div className="space-y-0.5">
+          <h1 className="text-2xl font-semibold tracking-tight text-[#e6f2f4]">
+            Queue
+          </h1>
+          <p className="text-xs text-muted">
+            Background deployment, wake, and cleanup jobs.
           </p>
         </div>
+
         <select
           value={stateFilter}
-          onChange={(e) => setStateFilter(e.target.value)}
-          className="rounded border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs"
+          onChange={(event) => setStateFilter(event.target.value)}
+          className="bento-input rounded-full py-2 text-xs"
+          style={{ width: "auto" }}
         >
           <option value="">All states</option>
           <option value="queued">Queued</option>
           <option value="running">Running</option>
           <option value="succeeded">Succeeded</option>
           <option value="failed">Failed</option>
-          <option value="dead_letter">Dead letter</option>
+          <option value="dead_letter">Needs retry</option>
           <option value="cancelled">Cancelled</option>
         </select>
       </div>
 
-      {message && <div className="rounded border border-emerald-700/60 bg-emerald-950/50 p-3 text-xs text-emerald-200">{message}</div>}
-      {error && <div className="rounded border border-rose-700/60 bg-rose-950/50 p-3 text-xs text-rose-200">{error}</div>}
+      {message && (
+        <div
+          className="rounded-2xl px-4 py-3 text-xs"
+          style={{ background: "rgba(130, 210, 190, 0.15)", color: "#a7e3d4" }}
+        >
+          {message}
+        </div>
+      )}
+      {error && (
+        <div
+          className="rounded-2xl px-4 py-3 text-xs"
+          style={{ background: "rgba(232, 135, 140, 0.18)", color: "#f0b6b8" }}
+        >
+          {error}
+        </div>
+      )}
 
-      <div className="overflow-x-auto rounded-lg border border-slate-800 bg-slate-950">
-        <table className="w-full text-left text-xs">
-          <thead className="border-b border-slate-800 text-slate-400">
-            <tr>
-              <th className="px-3 py-2">Type</th>
-              <th className="px-3 py-2">State</th>
-              <th className="px-3 py-2">Gen / Epoch</th>
-              <th className="px-3 py-2">Attempts</th>
-              <th className="px-3 py-2">Worker</th>
-              <th className="px-3 py-2">Error</th>
-              <th className="px-3 py-2">Action</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-800">
-            {jobs.length === 0 ? (
-              <tr>
-                <td colSpan={7} className="px-3 py-6 text-center text-slate-500">
-                  No jobs match this filter.
-                </td>
-              </tr>
-            ) : (
-              jobs.map((job) => (
-                <tr key={job.id}>
-                  <td className="px-3 py-2 font-mono">{job.job_type}</td>
-                  <td className="px-3 py-2"><StatusBadge status={job.state} /></td>
-                  <td className="px-3 py-2 font-mono">g{job.generation} / e{job.lease_epoch}</td>
-                  <td className="px-3 py-2 font-mono">{job.attempt}/{job.max_attempts}</td>
-                  <td className="px-3 py-2 font-mono text-slate-400">{job.lease_owner || "—"}</td>
-                  <td className="px-3 py-2 text-rose-300">{job.last_error_code ? `${job.last_error_code}: ${job.last_error || ""}` : "—"}</td>
-                  <td className="px-3 py-2">
-                    {job.state === "dead_letter" ? (
-                      <button
-                        onClick={() => void handleRetry(job.id)}
-                        className="rounded border border-cyan-600 px-2 py-0.5 text-cyan-200 hover:bg-cyan-950/60"
-                      >
-                        Retry
-                      </button>
-                    ) : (
-                      <a href={`/environments/${job.environment_id}`} className="text-cyan-400 hover:underline">
-                        Env →
-                      </a>
-                    )}
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+      <section className="bento-tile tile-glass space-y-2 p-5">
+        {jobs.length === 0 ? (
+          <p className="py-8 text-center text-xs text-subtle">
+            No jobs match this filter.
+          </p>
+        ) : (
+          jobs.map((job) => (
+            <div
+              key={job.id}
+              className="bento-inset flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs"
+            >
+              <div className="min-w-0 space-y-0.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono font-medium text-[#e6f2f4]">
+                    {job.job_type}
+                  </span>
+                  <span className="font-mono text-subtle">
+                    gen {job.generation} · attempt {job.attempt}/{job.max_attempts}
+                  </span>
+                </div>
+                {job.last_error_code && (
+                  <div style={{ color: "#f0b6b8" }}>
+                    {job.last_error_code}: {job.last_error || ""}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <StatusBadge status={job.state} />
+                {job.state === "dead_letter" ? (
+                  <button
+                    type="button"
+                    onClick={() => void handleRetry(job.id)}
+                    className="pill-primary px-3 py-1 text-xs"
+                  >
+                    Retry
+                  </button>
+                ) : (
+                  <a
+                    href={`/environments/${job.environment_id}`}
+                    className="pill-btn"
+                  >
+                    Open →
+                  </a>
+                )}
+              </div>
+            </div>
+          ))
+        )}
+      </section>
     </div>
   );
 }
-

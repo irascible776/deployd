@@ -36,8 +36,8 @@ class GhostShipSettings(BaseSettings):
     session_cookie_secure: bool = False
     session_ttl_seconds: int = 86_400
     secrets_master_key: str = ""
-    operator_email: str = "operator@localhost"
-    operator_password: str = "ghostship_local_admin"
+    operator_email: str = "user"
+    operator_password: str = "pass1234"
 
     # Internal gateway -> API authentication (M9)
     internal_api_token: str = "local-dev-internal-token-change-in-production"

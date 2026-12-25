@@ -344,3 +344,48 @@ def test_wake_gateway_response_semantics() -> None:
         assert post_resp.json()["safe_to_retry"] is False
         assert "NOT replayed" in post_resp.json()["message"]
 
+
+def test_prometheus_memory_history_parser_and_unavailable_fallback() -> None:
+    from unittest.mock import MagicMock, patch
+
+    import httpx
+
+    from app.monitoring.prometheus_client import fetch_environment_memory_history
+
+    fake_resp = MagicMock()
+    fake_resp.raise_for_status.return_value = None
+    fake_resp.json.return_value = {
+        "status": "success",
+        "data": {
+            "result": [
+                {
+                    "metric": {},
+                    "values": [
+                        [1000, "15.4609375"],
+                        [1120, "16.2890625"],
+                        ["bad", "not-a-number"],
+                    ],
+                }
+            ]
+        },
+    }
+    with patch("app.monitoring.prometheus_client.httpx.get", return_value=fake_resp):
+        history = fetch_environment_memory_history(
+            "http://prometheus:9090", "gs-live-demo", now_timestamp=2000
+        )
+    assert history["status"] == "ok"
+    assert history["points"] == [
+        {"timestamp": 1000, "memory_mib": 15.46},
+        {"timestamp": 1120, "memory_mib": 16.29},
+    ]
+
+    with patch(
+        "app.monitoring.prometheus_client.httpx.get",
+        side_effect=httpx.ConnectError("unreachable"),
+    ):
+        empty = fetch_environment_memory_history(
+            "http://prometheus:9090", "gs-live-demo", now_timestamp=2000
+        )
+    assert empty["status"] == "unavailable"
+    assert empty["points"] == []
+

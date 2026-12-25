@@ -2,8 +2,184 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-  background-color: #090d16;
-  color: #e5e7eb;
+:root {
+  --bg-canvas: #101b21;
+  --fg-primary: #d9e6e8;
+  --fg-muted: #90a6ad;
+  --fg-subtle: #6b8189;
+  --link-soft: #a4dcd4;
 }
 
+* {
+  box-sizing: border-box;
+}
+
+body {
+  background-color: var(--bg-canvas);
+  background-image:
+    radial-gradient(760px 500px at 0% 0%, rgba(78, 178, 170, 0.22), transparent 60%),
+    radial-gradient(700px 520px at 100% 25%, rgba(232, 168, 128, 0.14), transparent 62%),
+    linear-gradient(160deg, #101c22 0%, #0d161b 100%);
+  background-attachment: fixed;
+  color: var(--fg-primary);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", Roboto, sans-serif;
+}
+
+.bento-tile {
+  border-radius: 28px;
+  border: none;
+  box-shadow: 0 18px 42px -22px rgba(0, 0, 0, 0.6);
+  transition: transform 180ms ease, filter 180ms ease;
+}
+
+.bento-tile-hover:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.05);
+}
+
+.tile-lagoon {
+  background: linear-gradient(150deg, #1c3a42 0%, #152b34 100%);
+}
+
+.tile-apricot {
+  background: linear-gradient(150deg, #3c2f2d 0%, #2a2224 100%);
+}
+
+.tile-lavender {
+  background: linear-gradient(150deg, #2a2d44 0%, #1e2133 100%);
+}
+
+.tile-mint {
+  background: linear-gradient(135deg, #74bfb5 0%, #86a9d4 100%);
+  color: #102026;
+}
+
+.tile-glass {
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.bento-inset {
+  background: rgba(9, 17, 22, 0.36);
+  border-radius: 18px;
+  border: none;
+}
+
+.bento-input {
+  background: rgba(9, 17, 22, 0.45);
+  border: none;
+  border-radius: 16px;
+  color: #dde8ea;
+  padding: 10px 14px;
+  font-size: 13px;
+  width: 100%;
+  transition: background 150ms ease;
+}
+
+.bento-input::placeholder {
+  color: #6c828a;
+}
+
+.bento-input:focus {
+  outline: none;
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.pill-btn {
+  background: rgba(255, 255, 255, 0.1);
+  color: #e2eff0;
+  border: none;
+  border-radius: 9999px;
+  padding: 7px 14px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 150ms ease, opacity 150ms ease;
+}
+
+.pill-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.pill-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.pill-danger {
+  background: rgba(232, 134, 134, 0.18);
+  color: #f0b6b6;
+  border: none;
+  border-radius: 9999px;
+  padding: 7px 14px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 150ms ease, opacity 150ms ease;
+}
+
+.pill-danger:hover:not(:disabled) {
+  background: rgba(232, 134, 134, 0.28);
+}
+
+.pill-danger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.pill-primary {
+  background: linear-gradient(130deg, #7fc6bc 0%, #90b2dc 100%);
+  color: #0e1d22;
+  border: none;
+  border-radius: 9999px;
+  padding: 9px 18px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 150ms ease, transform 150ms ease;
+}
+
+.pill-primary:hover:not(:disabled) {
+  opacity: 0.92;
+  transform: translateY(-0.5px);
+}
+
+.pill-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.bento-tab {
+  padding: 6px 14px;
+  border-radius: 9999px;
+  font-size: 12px;
+  background: transparent;
+  border: none;
+  color: #8ea5ad;
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease;
+  white-space: nowrap;
+}
+
+.bento-tab:hover {
+  color: #dce9eb;
+}
+
+.bento-tab-active {
+  background: rgba(255, 255, 255, 0.12);
+  color: #edf6f7;
+  font-weight: 500;
+}
+
+.text-muted {
+  color: var(--fg-muted);
+}
+
+.text-subtle {
+  color: var(--fg-subtle);
+}
+
+.text-link-soft {
+  color: var(--link-soft);
+}
