@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import hmac
 import logging
 import uuid
@@ -10,6 +11,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
@@ -22,6 +24,7 @@ from app.auth.auth_service import (
     seed_default_operator_user,
     verify_password,
 )
+from app.auth.env_import import parse_env_file
 from app.auth.secrets_cipher import encrypt_secret_value
 from app.config import get_settings
 from app.db.database import check_database_readiness, get_db_session, get_session_factory
@@ -39,6 +42,8 @@ from app.db.models import (
 )
 from app.deployments.deployment_service import (
     enqueue_deployment_atomically,
+    latest_variables,
+    pending_variable_keys,
     validate_scaling_policy,
 )
 from app.errors import GhostShipError
@@ -105,12 +110,21 @@ class CreateProjectRequest(BaseModel):
 
 
 class UpdateProjectRequest(BaseModel):
-    production_branch: str | None = None
+    public_build_args: dict[str, str] | None = None
+    rollout_timeout_seconds: int | None = Field(default=None, ge=10)
+    allowed_image_prefix: str | None = Field(default=None, max_length=255)
+    dockerfile_path: str | None = Field(default=None, max_length=255)
+    build_context: str | None = Field(default=None, max_length=255)
+    production_branch: str | None = Field(default=None, max_length=128)
     default_port: int | None = None
     ready_path: str | None = None
     health_path: str | None = None
     auto_deploy: bool | None = None
     pr_previews_enabled: bool | None = None
+
+
+class UpdateNetworkLinksRequest(BaseModel):
+    allowed_caller_environment_ids: list[uuid.UUID]
 
 
 class DeployRequest(BaseModel):
@@ -198,6 +212,8 @@ def _serialize_project(project: Project) -> dict[str, Any]:
         "repo_id": project.repo_id,
         "repo_full_name": project.repo_full_name,
         "production_branch": project.production_branch,
+        "public_build_args": project.public_build_args or {},
+        "rollout_timeout_seconds": project.rollout_timeout_seconds or get_settings().rollout_timeout_seconds,
         "dockerfile_path": project.dockerfile_path,
         "build_context": project.build_context,
         "allowed_workflow_path": project.allowed_workflow_path,
@@ -222,6 +238,8 @@ def _serialize_environment(env: Environment, public_port: int) -> dict[str, Any]
         "namespace": env.namespace,
         "hostname": env.hostname,
         "url": f"http://{env.hostname}{port_suffix}",
+        "internal_url": f"http://app.{env.namespace}.svc.cluster.local.:80",
+        "allowed_caller_environment_ids": env.allowed_caller_environment_ids,
         "desired_state": env.desired_state,
         "desired_sha": env.desired_sha,
         "desired_revision_id": str(env.desired_revision_id) if env.desired_revision_id else None,
@@ -300,11 +318,28 @@ app.add_middleware(
 
 @app.middleware("http")
 async def attach_request_id(request: Request, call_next: Any) -> Response:
+    settings = get_settings()
+    origin = request.headers.get("origin")
+    if request.method in {"POST", "PUT", "PATCH", "DELETE"} and origin:
+        scheme = "https" if settings.session_cookie_secure else request.url.scheme
+        if origin != f"{scheme}://{request.headers.get('host')}":
+            return JSONResponse(status_code=403, content={"detail": "Cross-origin write denied"})
     request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
     request.state.request_id = request_id
     response = await call_next(request)
     response.headers["X-Request-ID"] = request_id
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
     return response
+
+
+@app.exception_handler(RequestValidationError)
+async def handle_invalid_request(_request: Request, error: RequestValidationError) -> JSONResponse:
+    # FastAPI's default body validation response can echo sensitive input.
+    field = error.errors()[0]["loc"][:2]
+    name = field[1] if len(field) > 1 and isinstance(field[1], str) else "request"
+    return JSONResponse(status_code=422, content={"detail": f"Invalid {name}. Check the field format."})
 
 
 @app.exception_handler(GhostShipError)
@@ -401,7 +436,7 @@ def login(
 @app.post("/api/v1/auth/logout")
 def logout(response: Response) -> dict[str, str]:
     settings = get_settings()
-    response.delete_cookie(settings.session_cookie_name)
+    response.delete_cookie(settings.session_cookie_name, secure=settings.session_cookie_secure, httponly=True)
     return {"status": "logged_out"}
 
 
@@ -411,6 +446,34 @@ def me(user: User = Depends(get_current_operator)) -> dict[str, str]:
 
 
 # --- Project endpoints ---
+
+
+@app.get("/api/v1/dashboard")
+def dashboard_summary(
+    user: User = Depends(get_current_operator),
+    db_session: Session = Depends(get_db_session),
+) -> dict[str, Any]:
+    settings = get_settings()
+    reserved_cpu = reserved_memory = 0
+    for env in db_session.scalars(select(Environment).where(
+        Environment.tombstone.is_(False), Environment.desired_state == "running"
+    )):
+        reserved_cpu += env.cpu_request_millicores * max(1, env.desired_replicas)
+        reserved_memory += env.memory_request_mib * max(1, env.desired_replicas)
+    recent = db_session.execute(
+        select(Deployment, Project.slug)
+        .join(Environment, Deployment.environment_id == Environment.id)
+        .join(Project, Environment.project_id == Project.id)
+        .where(Project.owner_id == user.id, Environment.tombstone.is_(False))
+        .order_by(Deployment.created_at.desc()).limit(5)
+    )
+    return {
+        "cpu": max(0, settings.ghostship_cluster_cpu_millicores
+                   - settings.ghostship_platform_reserve_cpu_millicores - reserved_cpu),
+        "memory": max(0, settings.ghostship_cluster_memory_mib
+                      - settings.ghostship_platform_reserve_memory_mib - reserved_memory),
+        "recent": [dict(_serialize_deployment(dep), project=slug) for dep, slug in recent],
+    }
 
 
 @app.get("/api/v1/projects")
@@ -520,8 +583,39 @@ def update_project(
     db_session: Session = Depends(get_db_session),
 ) -> dict[str, Any]:
     project = _get_owned_project(db_session, project_id, user)
-    if body.production_branch is not None:
-        project.production_branch = body.production_branch.strip()
+    settings = get_settings()
+    if body.public_build_args is not None:
+        args = body.public_build_args
+        if len(args) > settings.env_import_max_keys:
+            raise HTTPException(400, "Too many public arguments.")
+        for key, value in args.items():
+            if (not key.startswith("NEXT_PUBLIC_") or validate_env_key(key) != key
+                    or any(c in value for c in ("\n", "\r", "\0"))):
+                raise HTTPException(400, "Use a public NEXT_PUBLIC_ name and single-line value.")
+        if sum(len(k.encode()) + len(v.encode()) for k, v in args.items()) > settings.env_import_max_bytes:
+            raise HTTPException(413, "Public build arguments are too large.")
+        project.public_build_args = args
+    if body.rollout_timeout_seconds is not None:
+        if body.rollout_timeout_seconds > settings.rollout_timeout_max_seconds:
+            raise HTTPException(400, "Rollout timeout exceeds the configured maximum.")
+        project.rollout_timeout_seconds = body.rollout_timeout_seconds
+    for field in ("build_context", "dockerfile_path", "production_branch", "allowed_image_prefix"):
+        value = getattr(body, field)
+        if value is None:
+            continue
+        value = value.strip()
+        if not value or value.startswith("/") or ".." in value.split("/") or any(
+            c in value for c in ("\n", "\r", "\0", "\\")
+        ):
+            raise HTTPException(400, f"Invalid {field}. Use a nonempty relative path or name.")
+        if field == "production_branch" and value != project.production_branch:
+            production = db_session.scalar(select(Environment).where(
+                Environment.project_id == project.id, Environment.kind == "production"
+            ).with_for_update())
+            if production:
+                production.external_key = value
+                production.desired_sha = None
+        setattr(project, field, value)
     if body.default_port is not None:
         project.default_port = validate_container_port(body.default_port)
     if body.ready_path is not None:
@@ -650,7 +744,64 @@ def get_environment(
 ) -> dict[str, Any]:
     settings = get_settings()
     env, _ = _get_owned_environment(db_session, environment_id, user)
-    return _serialize_environment(env, settings.ghostship_public_port)
+    result = _serialize_environment(env, settings.ghostship_public_port)
+    result["pending_variables"] = pending_variable_keys(db_session, env)
+    return result
+
+
+@app.put("/api/v1/environments/{environment_id}/network")
+def update_environment_network(
+    environment_id: uuid.UUID,
+    body: UpdateNetworkLinksRequest,
+    user: User = Depends(get_current_operator),
+    db_session: Session = Depends(get_db_session),
+) -> dict[str, Any]:
+    """Persist caller permissions and apply them through the deployment queue."""
+    settings = get_settings()
+    env, _ = _get_owned_environment(db_session, environment_id, user)
+    if env.kind != "production" or env.tombstone or env.desired_state == "deleted":
+        raise HTTPException(status_code=400, detail="Private links require a production environment")
+
+    caller_ids = body.allowed_caller_environment_ids
+    if len(caller_ids) > settings.network_max_callers or len(set(caller_ids)) != len(caller_ids):
+        raise HTTPException(status_code=400, detail="Too many or duplicate caller environments")
+    for caller_id in caller_ids:
+        if caller_id == env.id:
+            raise HTTPException(status_code=400, detail="An environment cannot link to itself")
+        caller, _ = _get_owned_environment(db_session, caller_id, user)
+        if caller.kind != "production" or caller.tombstone:
+            raise HTTPException(status_code=400, detail="Caller must be an active production environment")
+
+    normalized = sorted(str(caller_id) for caller_id in caller_ids)
+    if normalized == sorted(env.allowed_caller_environment_ids):
+        return {"status": "unchanged", "environment": _serialize_environment(env, settings.ghostship_public_port)}
+
+    env.allowed_caller_environment_ids = normalized
+    job_id: str | None = None
+    if env.desired_revision_id or env.active_revision_id:
+        job, _ = enqueue_job_idempotently(
+            db_session,
+            environment_id=env.id,
+            job_type="network",
+            generation=env.desired_generation,
+            priority=20,
+            max_attempts=settings.job_max_attempts,
+            idempotency_key=f"network:{env.id}:{uuid.uuid4()}",
+        )
+        job_id = str(job.id)
+    record_deployment_event(
+        db_session,
+        environment_id=env.id,
+        event_type="network_links_updated",
+        message=f"Allowed callers changed to {len(normalized)} production environment(s)",
+    )
+    db_session.commit()
+    db_session.refresh(env)
+    return {
+        "status": "queued" if job_id else "saved",
+        "job_id": job_id,
+        "environment": _serialize_environment(env, settings.ghostship_public_port),
+    }
 
 
 @app.post("/api/v1/environments/{environment_id}/deploy", status_code=status.HTTP_202_ACCEPTED)
@@ -695,6 +846,9 @@ def rollback_environment(
     target_rev = db_session.get(Revision, body.revision_id)
     if target_rev is None or target_rev.environment_id != env.id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Revision not found")
+
+    if not target_rev.known_good:
+        raise HTTPException(status_code=409, detail="Rollback requires a verified revision")
 
     idem_key = body.idempotency_key or f"manual-rollback:{env.id}:{uuid.uuid4()}"
     deployment, job, created = enqueue_deployment_atomically(
@@ -907,21 +1061,10 @@ def list_environment_variables(
     db_session: Session = Depends(get_db_session),
 ) -> list[dict[str, Any]]:
     env, _ = _get_owned_environment(db_session, environment_id, user)
-    rows = (
-        db_session.execute(
-            select(EnvironmentVariable)
-            .where(EnvironmentVariable.environment_id == env.id)
-            .order_by(EnvironmentVariable.key.asc(), EnvironmentVariable.version.desc())
-        )
-        .scalars()
-        .all()
-    )
-    seen: set[str] = set()
     output: list[dict[str, Any]] = []
-    for row in rows:
-        if row.key in seen:
+    for row in latest_variables(db_session, env.id).values():
+        if row.kind == "deleted":
             continue
-        seen.add(row.key)
         output.append(
             {
                 "key": row.key,
@@ -933,6 +1076,91 @@ def list_environment_variables(
     return output
 
 
+def _save_variable_version(
+    db_session: Session,
+    environment_id: uuid.UUID,
+    actor: str,
+    key: str,
+    value: str,
+    kind: str,
+    next_version: int,
+) -> None:
+    var = EnvironmentVariable(
+        environment_id=environment_id,
+        key=key,
+        kind=kind,
+        version=next_version,
+        plain_value=value if kind == "config" else None,
+        encrypted_value=encrypt_secret_value(value) if kind == "secret" else None,
+    )
+    db_session.add(var)
+    _record_audit_log(
+        db_session,
+        actor=actor,
+        action="env_var_updated",
+        target_type="environment",
+        target_id=str(environment_id),
+        detail={"key": key, "kind": kind, "version": next_version},
+    )
+
+
+async def _read_env_file(request: Request) -> bytes:
+    if request.headers.get("content-type") != "application/octet-stream":
+        raise HTTPException(415, "Send a dotenv file.")
+    limit = get_settings().env_import_max_bytes
+    content = bytearray()
+    async for chunk in request.stream():
+        if len(content) + len(chunk) > limit:
+            raise HTTPException(413, f"File exceeds {limit} bytes.")
+        content.extend(chunk)
+    return bytes(content)
+
+
+@app.post("/api/v1/environments/{environment_id}/variables/import")
+def import_environment_secrets(
+    environment_id: uuid.UUID,
+    content: bytes = Depends(_read_env_file),
+    user: User = Depends(get_current_operator),
+    db_session: Session = Depends(get_db_session),
+    if_match: str | None = Header(default=None),
+    replace_all: bool = False,
+) -> dict[str, Any]:
+    env, _ = _get_owned_environment(db_session, environment_id, user)
+    if env.kind != "production" or env.tombstone:
+        raise HTTPException(409, "Import requires a production environment that still exists.")
+    values = parse_env_file(content, get_settings().env_import_max_keys)
+    if if_match is not None:
+        db_session.refresh(env, with_for_update=True)
+        if env.tombstone:
+            raise HTTPException(409, "This environment was removed.")
+    current = latest_variables(db_session, env.id)
+    versions = {key: row.version for key, row in current.items()}
+    active = {key: row.version for key, row in current.items() if row.kind != "deleted"}
+    keys = [(key, active.get(key, 0)) for key in values]
+    removed = sorted(active.keys() - values.keys()) if replace_all else []
+    # Confirm the exact bytes, operation and version set, including omitted keys.
+    revision = hmac.new(
+        get_settings().session_signing_key.encode(),
+        str((env.id, replace_all, sorted(versions.items()))).encode() + content,
+        hashlib.sha256,
+    ).hexdigest()
+    if if_match is None:
+        return {
+            "keys": keys, "revision": revision, "removed": removed,
+            "empty": [key for key, value in values.items() if not value],
+        }
+    if not hmac.compare_digest(if_match.encode(), revision.encode()):
+        raise HTTPException(409, "Variables changed. Choose the file again to review changes.")
+    for key in removed:
+        _save_variable_version(db_session, env.id, user.email, key, "", "deleted", versions[key] + 1)
+    for key in values:
+        _save_variable_version(
+            db_session, env.id, user.email, key, values[key], "secret", versions.get(key, 0) + 1
+        )
+    db_session.commit()
+    return {"saved": len(keys)}
+
+
 @app.post("/api/v1/environments/{environment_id}/variables", status_code=status.HTTP_201_CREATED)
 def upsert_environment_variable(
     environment_id: uuid.UUID,
@@ -940,8 +1168,12 @@ def upsert_environment_variable(
     user: User = Depends(get_current_operator),
     db_session: Session = Depends(get_db_session),
 ) -> dict[str, Any]:
-    settings = get_settings()
     env, _ = _get_owned_environment(db_session, environment_id, user)
+    db_session.refresh(env, with_for_update=True)
+    if env.tombstone:
+        raise HTTPException(409, "This environment was removed.")
+    if "\0" in body.value or len(body.value.encode()) > get_settings().env_import_max_bytes:
+        raise HTTPException(400, "Invalid or oversized variable value.")
     key = validate_env_key(body.key)
     max_version = db_session.execute(
         select(func.max(EnvironmentVariable.version)).where(
@@ -951,25 +1183,7 @@ def upsert_environment_variable(
     ).scalar_one_or_none()
     next_version = int(max_version or 0) + 1
 
-    var = EnvironmentVariable(
-        environment_id=env.id,
-        key=key,
-        kind=body.kind,
-        version=next_version,
-        plain_value=body.value if body.kind == "config" else None,
-        encrypted_value=encrypt_secret_value(body.value, settings)
-        if body.kind == "secret"
-        else None,
-    )
-    db_session.add(var)
-    _record_audit_log(
-        db_session,
-        actor=user.email,
-        action="env_var_updated",
-        target_type="environment",
-        target_id=str(env.id),
-        detail={"key": key, "kind": body.kind, "version": next_version},
-    )
+    _save_variable_version(db_session, env.id, user.email, key, body.value, body.kind, next_version)
     db_session.commit()
     return {
         "key": key,
@@ -979,7 +1193,42 @@ def upsert_environment_variable(
     }
 
 
+@app.delete("/api/v1/environments/{environment_id}/variables/{key}")
+def delete_environment_variable(
+    environment_id: uuid.UUID,
+    key: str,
+    version: int = Query(ge=1),
+    user: User = Depends(get_current_operator),
+    db_session: Session = Depends(get_db_session),
+) -> dict[str, str]:
+    env, _ = _get_owned_environment(db_session, environment_id, user)
+    db_session.refresh(env, with_for_update=True)
+    current = latest_variables(db_session, env.id).get(validate_env_key(key))
+    if env.tombstone or not current or current.kind == "deleted" or current.version != version:
+        raise HTTPException(409, "Variable changed or removed. Refresh before deleting.")
+    _save_variable_version(db_session, env.id, user.email, current.key, "", "deleted", version + 1)
+    db_session.commit()
+    return {"status": "deleted"}
+
+
 # --- Deployments, revisions, events, logs & metrics ---
+
+
+def changed_revision_fields(current: Revision, previous: Revision) -> list[str]:
+    before = previous.config_snapshot
+    after = current.config_snapshot
+    fields = []
+    for name in sorted(before.keys() | after.keys()):
+        if before.get(name) == after.get(name):
+            continue
+        if name in ("config_env", "secret_versions"):
+            old, new = before.get(name, {}), after.get(name, {})
+            for key in sorted(old.keys() | new.keys()):
+                if old.get(key) != new.get(key):
+                    fields.append(f"{name}.{key}")
+        else:
+            fields.append(name)
+    return fields
 
 
 @app.get("/api/v1/environments/{environment_id}/revisions")
@@ -1005,10 +1254,12 @@ def list_environment_revisions(
             "image_ref": r.image_ref,
             "commit_sha": r.commit_sha,
             "known_good": r.known_good,
+            "changed_fields": changed_revision_fields(r, revs[index + 1])
+            if index + 1 < len(revs) else [],
             "verified_at": r.verified_at.isoformat() if r.verified_at else None,
             "created_at": r.created_at.isoformat() if r.created_at else None,
         }
-        for r in revs
+        for index, r in enumerate(revs)
     ]
 
 
@@ -1062,6 +1313,7 @@ async def get_deployment_events(
 
     cursor = parse_last_event_id(last_event_id_header)
     if stream:
+        db_session.close()
         return StreamingResponse(
             stream_deployment_events_sse(
                 request,
@@ -1099,7 +1351,7 @@ async def get_deployment_events(
 
 
 @app.get("/api/v1/environments/{environment_id}/logs")
-async def get_environment_pod_logs(
+def get_environment_pod_logs(
     environment_id: uuid.UUID,
     request: Request,
     pod: str | None = Query(default=None),
@@ -1111,11 +1363,15 @@ async def get_environment_pod_logs(
 ) -> Any:
     settings = get_settings()
     env, _ = _get_owned_environment(db_session, environment_id, user)
+    namespace = env.namespace
+    db_session.close()
     k8s = KubernetesClientAdapter(
         kubeconfig_path=settings.kubeconfig_path,
         kube_context=settings.kube_context,
     )
-    pods = k8s.list_pods_in_namespace(env.namespace)
+    pods = k8s.list_pods_in_namespace(namespace)
+    if pod and pod not in pods:
+        raise HTTPException(404, "Pod unavailable. Choose a running pod.")
     target_pod = pod or (pods[0] if pods else None)
     if target_pod is None:
         return {
@@ -1129,9 +1385,10 @@ async def get_environment_pod_logs(
             stream_bounded_pod_logs_sse(
                 request,
                 provider=k8s,
-                namespace=env.namespace,
+                namespace=namespace,
                 pod_name=target_pod,
-                tail_lines=tail,
+                tail_lines=min(max(1, tail), settings.pod_log_max_tail_lines),
+                max_stream_seconds=settings.sse_max_stream_seconds,
                 previous=previous,
             ),
             media_type="text/event-stream",
@@ -1139,7 +1396,7 @@ async def get_environment_pod_logs(
         )
 
     lines = k8s.read_pod_logs(
-        env.namespace,
+        namespace,
         target_pod,
         tail_lines=min(max(1, tail), settings.pod_log_max_tail_lines),
         previous=previous,
@@ -1331,7 +1588,7 @@ def check_or_wake_route(
     _: None = Depends(_require_internal_token),
     db_session: Session = Depends(get_db_session),
 ) -> dict[str, Any]:
-    """Single-hop lookup + atomic single-flight wake for Ghost Mode bursts (avoids 2x DB round-trips)."""
+    """Combine lookup and single-flight wake in one request."""
     cleaned_host = host.split(":", 1)[0].strip().lower()
     env = db_session.execute(
         select(Environment).where(Environment.hostname == cleaned_host)

@@ -73,7 +73,19 @@ def process_verified_build_callback(
         )
 
     # Authoritative check against GitHub API: must be completed + success and match commit/path.
-    run = github_client.fetch_workflow_run(project.repo_full_name, workflow_run_id)
+    repo_name = project.repo_full_name
+    session.commit()
+    run = github_client.fetch_workflow_run(repo_name, workflow_run_id)
+    if run.run_id != workflow_run_id or run.run_attempt != run_attempt:
+        raise PermanentDeploymentError("RUN_MISMATCH", "GitHub run or attempt mismatch")
+    if pr_number is None and source_ref != f"refs/heads/{run.head_branch}":
+        raise PermanentDeploymentError("DISALLOWED_REF", "GitHub run branch mismatch")
+    pr = github_client.fetch_pull_request(repo_name, pr_number) if pr_number is not None else None
+    session.refresh(project, with_for_update=True)
+    if project.repo_id != repo_id or project.repo_full_name != repo_name:
+        raise PermanentDeploymentError("UNKNOWN_REPOSITORY", "Repository changed during verification")
+    if pr_number is None and not project.auto_deploy:
+        return {"status": "ignored", "reason": "Automatic deployment disabled"}
     if run.repository_id != repo_id:
         raise PermanentDeploymentError("REPO_ID_MISMATCH", "GitHub run repository_id mismatch")
     if run.path != project.allowed_workflow_path:
@@ -98,6 +110,11 @@ def process_verified_build_callback(
             Build.run_attempt == run_attempt,
         )
     ).scalar_one_or_none()
+    if build is not None and (
+        build.image_ref != validated_image or build.commit_sha != commit_sha
+        or build.source_ref != source_ref or build.pr_number != pr_number
+    ):
+        raise PermanentDeploymentError("BUILD_RESULT_CONFLICT", "Run already has a different result")
     if build is None:
         build = Build(
             project_id=project.id,
@@ -117,13 +134,14 @@ def process_verified_build_callback(
 
     # Resolve target environment (production vs PR preview).
     if pr_number is not None:
-        pr = github_client.fetch_pull_request(project.repo_full_name, pr_number)
+        if not project.pr_previews_enabled or pr is None or pr.number != pr_number:
+            raise PermanentDeploymentError("DISALLOWED_REF", "Preview disabled or PR mismatch")
         if pr.head_repo_id != pr.base_repo_id:
             build.status = "rejected"
             session.commit()
             raise PermanentDeploymentError("FORK_PR_REJECTED", "Fork PR builds are rejected")
         env = session.execute(
-            select(Environment).where(
+            select(Environment).with_for_update().where(
                 Environment.project_id == project.id,
                 Environment.kind == "preview",
                 Environment.external_key == f"pr-{pr_number}",
@@ -152,7 +170,7 @@ def process_verified_build_callback(
                 "DISALLOWED_REF", f"Ref '{source_ref}' does not match '{expected_ref}'"
             )
         env = session.execute(
-            select(Environment).where(
+            select(Environment).with_for_update().where(
                 Environment.project_id == project.id,
                 Environment.kind == "production",
                 Environment.external_key == project.production_branch,
@@ -162,7 +180,10 @@ def process_verified_build_callback(
             raise PermanentDeploymentError("ENV_NOT_FOUND", "Production environment not found")
 
         # Stale-build fencing: never let an older commit overwrite newer desired_sha!
-        if env.desired_sha and env.desired_sha != commit_sha:
+        if not env.desired_sha:
+            session.rollback()
+            raise PermanentDeploymentError("NO_PUSH_INTENT", "Wait for the matching push webhook")
+        if env.desired_sha != commit_sha:
             build.status = "superseded"
             record_deployment_event(
                 session,

@@ -16,20 +16,22 @@ export function AppShellHeader() {
         >
           deployd
         </a>
-        <nav className="tile-glass inline-flex items-center gap-1 rounded-full p-1">
+        <nav className="tile-glass inline-flex flex-wrap items-center gap-1 rounded-full p-1">
           <a
             href="/"
             className={`bento-tab ${!isJobs ? "bento-tab-active" : ""}`}
           >
-            Bento
+            Dashboard
           </a>
+          <a href="/#projects" className="bento-tab">Projects</a>
+          <a href="/#deployments" className="bento-tab">Deployments</a>
           <a
             href={GRAFANA_URL}
             target="_blank"
             rel="noopener noreferrer"
             className="bento-tab"
           >
-            Grafana ↗
+            Monitoring ↗
           </a>
           <a
             href="/jobs"

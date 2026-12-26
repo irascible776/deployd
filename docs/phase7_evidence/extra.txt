@@ -1,0 +1,9 @@
+unready 15eee701-a1c6-4e7b-a17c-14396155d2b5
+unready rollback_failed degraded 8b7ab4c4-9afd-4630-a0fe-01c38c7f9977 e85bda70-b94e-4f12-9e3f-266fa6beec8e
+Traceback (most recent call last):
+  File "/tmp/extra7.py", line 23, in <module>
+    deploy('unready','rolled_back')
+  File "/tmp/extra7.py", line 14, in deploy
+    assert data['status']==expected
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError

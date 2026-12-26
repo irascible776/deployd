@@ -49,6 +49,7 @@ class ObservedDeploymentState:
     memory_request_mib: int | None = None
     memory_limit_mib: int | None = None
     ready_endpoint_count: int = 0
+    service_status: str = "owned"
     pod_failure_reasons: list[str] = field(default_factory=list)
 
 
@@ -269,8 +270,25 @@ class KubernetesClientAdapter:
         if container.readiness_probe and container.readiness_probe.http_get:
             ready_path = container.readiness_probe.http_get.path
 
+        service_status = "owned"
+        try:
+            service = self.core_api.read_namespaced_service(APP_RESOURCE_NAME, namespace)
+            owner = (deployment.metadata.labels or {}).get(ENVIRONMENT_ID_LABEL)
+            if not owner or not has_ghostship_ownership_labels(service.metadata.labels, owner):
+                service_status = "foreign"
+        except ApiException as error:
+            if error.status != 404:
+                raise classify_kubernetes_api_exception(error, "observe_service") from error
+            service_status = "missing"
+
         ready_endpoints = self._count_ready_endpoints(namespace)
         failure_reasons = self._collect_pod_failure_reasons(namespace)
+        for condition in deployment.status.conditions or []:
+            if condition.type == "ReplicaFailure" and condition.status == "True":
+                if "quota" in (condition.message or "").lower():
+                    failure_reasons.insert(0, "Pod quota exceeded. Check surge capacity and draining pods.")
+                else:
+                    failure_reasons.insert(0, "Replica creation failed. Check namespace events and resource limits.")
 
         return ObservedDeploymentState(
             exists=True,
@@ -292,6 +310,7 @@ class KubernetesClientAdapter:
             cpu_limit_millicores=parse_cpu_to_millicores(limits.get("cpu")),
             memory_request_mib=parse_memory_to_mib(requests.get("memory")),
             memory_limit_mib=parse_memory_to_mib(limits.get("memory")),
+            service_status=service_status,
             ready_endpoint_count=ready_endpoints,
             pod_failure_reasons=failure_reasons,
         )
@@ -334,6 +353,7 @@ class KubernetesClientAdapter:
                 namespace=namespace,
                 container=container_name,
                 tail_lines=tail_lines,
+                timestamps=True,
                 previous=previous,
             )
             return raw.splitlines()
@@ -380,20 +400,43 @@ class KubernetesClientAdapter:
             return reasons
 
         for pod in pod_list.items:
+            if pod.status.phase in ("Failed", "Succeeded"):
+                continue
+            if pod.metadata.deletion_timestamp:
+                reasons.append(f"{pod.metadata.name}: draining, may still consume quota")
+                continue
             for status in pod.status.container_statuses or []:
+                if not status.ready and status.last_state and status.last_state.terminated:
+                    exit_reason = status.last_state.terminated.reason
+                    if exit_reason == "OOMKilled":
+                        reasons.append(f"{pod.metadata.name}: OOMKilled, check the memory limit")
                 if status.state and status.state.waiting and status.state.waiting.reason:
                     waiting_reason = status.state.waiting.reason
                     if waiting_reason not in ("ContainerCreating", "PodInitializing"):
-                        reasons.append(
-                            f"{pod.metadata.name}: {waiting_reason}"
-                            f" ({status.state.waiting.message or ''})"
-                        )
+                        hint = {
+                            "ImagePullBackOff": "Check image digest and registry access",
+                            "ErrImagePull": "Check image digest and registry access",
+                            "CreateContainerConfigError": "Check required ConfigMaps and Secrets",
+                            "CrashLoopBackOff": "Check startup logs and exit code",
+                        }.get(waiting_reason, "Check pod events")
+                        reasons.append(f"{pod.metadata.name}: {waiting_reason}. {hint}")
                 elif not status.ready and status.restart_count and status.restart_count > 0:
                     reasons.append(f"{pod.metadata.name}: unready restarts={status.restart_count}")
             for condition in pod.status.conditions or []:
                 if condition.type == "Ready" and condition.status == "False" and condition.message:
                     reasons.append(f"{pod.metadata.name}: {condition.message}")
         return reasons[:10]
+
+    def observe_network_policy(self, namespace: str) -> dict[str, Any] | None:
+        try:
+            policy = self.networking_api.read_namespaced_network_policy(
+                name="isolate-environment", namespace=namespace
+            )
+            return self.networking_api.api_client.sanitize_for_serialization(policy)
+        except ApiException as error:
+            if error.status == 404:
+                return None
+            raise classify_kubernetes_api_exception(error, "read_network_policy") from error
 
     def _read_existing_labels(self, kind: str, namespace: str, name: str) -> dict[str, str] | None:
         try:

@@ -20,7 +20,7 @@ jobs:
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     outputs:
-      image_ref: ${{ steps.push.outputs.image_ref }}
+      image_ref: ${{ steps.result.outputs.image_ref }}
       commit_sha: ${{ steps.meta.outputs.commit_sha }}
       pr_number: ${{ steps.meta.outputs.pr_number }}
 
@@ -33,6 +33,7 @@ jobs:
       - name: Resolve canonical commit SHA and PR number
         id: meta
         run: |
+          echo "repository=${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             echo "commit_sha=${{ github.event.pull_request.head.sha }}" >> "$GITHUB_OUTPUT"
             echo "pr_number=${{ github.event.pull_request.number }}" >> "$GITHUB_OUTPUT"
@@ -43,8 +44,7 @@ jobs:
 
       - name: Run application tests
         run: |
-          # Replace with your repo's test command.
-          echo "Running unit tests..."
+          bash .github/scripts/test.sh
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
@@ -60,51 +60,32 @@ jobs:
         id: push
         uses: docker/build-push-action@v6
         with:
-          context: .
-          file: ./Dockerfile
+          context: ${{ vars.DEPLOYD_BUILD_CONTEXT || '.' }}
+          file: ${{ vars.DEPLOYD_DOCKERFILE || './Dockerfile' }}
+          build-args: ${{ vars.DEPLOYD_PUBLIC_BUILD_ARGS }}
           push: true
-          tags: ghcr.io/${{ github.repository }}:sha-${{ steps.meta.outputs.commit_sha }}
+          tags: ghcr.io/${{ steps.meta.outputs.repository }}:sha-${{ steps.meta.outputs.commit_sha }}
 
-      - name: Output immutable @sha256 image reference
+      - id: result
+        name: Output immutable @sha256 image reference
         run: |
           DIGEST="${{ steps.push.outputs.digest }}"
           IMAGE="ghcr.io/${{ github.repository }}@${DIGEST}"
           IMAGE_LOWER="$(echo "$IMAGE" | tr '[:upper:]' '[:lower:]')"
           echo "image_ref=${IMAGE_LOWER}" >> "$GITHUB_OUTPUT"
 
-  notify_ghostship:
-    needs: test_and_build
-    runs-on: ubuntu-latest
-    steps:
-      - name: Send authenticated build result callback to GhostShip
+      - name: Save the immutable build result
         env:
-          GHOSTSHIP_URL: ${{ secrets.GHOSTSHIP_URL }}
-          GHOSTSHIP_CALLBACK_TOKEN: ${{ secrets.GHOSTSHIP_CALLBACK_TOKEN }}
+          IMAGE: ${{ steps.result.outputs.image_ref }}
+          PR: ${{ steps.meta.outputs.pr_number }}
         run: |
-          python3 - <<'PY'
-          import json, os, urllib.request
-          pr_raw = "${{ needs.test_and_build.outputs.pr_number }}"
-          payload = {
-              "repository_id": int("${{ github.repository_id }}"),
-              "workflow_run_id": int("${{ github.run_id }}"),
-              "run_attempt": int("${{ github.run_attempt }}"),
-              "workflow_path": ".github/workflows/ghostship.yml",
-              "ref": "${{ github.ref }}",
-              "commit_sha": "${{ needs.test_and_build.outputs.commit_sha }}",
-              "pr_number": int(pr_raw) if pr_raw else None,
-              "image_ref": "${{ needs.test_and_build.outputs.image_ref }}",
-              "status": "success",
-          }
-          req = urllib.request.Request(
-              f"{os.environ['GHOSTSHIP_URL'].rstrip('/')}/integrations/github/build-result",
-              data=json.dumps(payload).encode("utf-8"),
-              headers={
-                  "Content-Type": "application/json",
-                  "X-GhostShip-Callback-Token": os.environ["GHOSTSHIP_CALLBACK_TOKEN"],
-              },
-              method="POST",
-          )
-          with urllib.request.urlopen(req, timeout=15) as resp:
-              print(resp.status, resp.read().decode("utf-8"))
-          PY
-
+          python3 - <<'PYTHON'
+          import json, os
+          with open("result.json", "w") as output:
+              json.dump({"image_ref": os.environ["IMAGE"], "pr_number": os.environ["PR"]}, output)
+          PYTHON
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deployd-result-${{ github.run_attempt }}
+          path: result.json
+          if-no-files-found: error

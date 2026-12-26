@@ -1,0 +1,6 @@
+unready 3dadda15-ff92-4214-b190-6aa158aad6d8
+unready rolled_back running 8b7ab4c4-9afd-4630-a0fe-01c38c7f9977 8b7ab4c4-9afd-4630-a0fe-01c38c7f9977
+verified v1, generation and rejection of unverified rollback
+History changes ['probe_timings', 'rollout_timeout_seconds']
+NAME        REQUEST                                                            LIMIT                                                 AGE
+env-quota   pods: 3/3, requests.cpu: 300m/300m, requests.memory: 192Mi/192Mi   limits.cpu: 1500m/1500m, limits.memory: 288Mi/288Mi   11m

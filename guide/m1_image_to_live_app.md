@@ -87,3 +87,7 @@ Ensure delete checks GhostShip ownership labels before deleting the environment 
 - [ ] Delete removes only the GhostShip-owned environment namespace.
 - [ ] Unit tests cover `manifest_builder.py` and input validation.
 
+
+## Local installation and networking
+
+Run ./scripts/start_local.sh and use the printed dashboard URL. Verify ./scripts/status_local.sh before submitting an image digest. For private communication follow [the dashboard guide](m4_dashboard_auth_and_live_logs.md#connecting-two-applications). See the [installation results](../docs/phase1_live_test_report.md) and [network tests](../docs/phase2_live_test_report.md).

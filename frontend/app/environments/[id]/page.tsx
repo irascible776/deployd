@@ -1,5 +1,7 @@
 "use client";
 
+import { ProjectSettings } from "@/components/project_settings";
+import { EnvImport } from "@/components/env_import";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -19,8 +21,10 @@ import { StatusBadge } from "@/components/status_badge";
 import { LiveLogPanel } from "@/components/live_log_panel";
 import { MemoryAreaChart } from "@/components/memory_area_chart";
 import { ConfirmRemoveModal } from "@/components/confirm_remove_modal";
+import { NetworkLinks } from "@/components/network_links";
+import { EnvironmentState } from "@/components/environment_state";
 
-type DetailTab = "overview" | "logs" | "env" | "deploys";
+type DetailTab = "overview" | "logs" | "env" | "network" | "settings" | "deploys";
 
 interface BuildRow {
   id: string;
@@ -37,6 +41,9 @@ export default function EnvironmentDetailPage() {
   const envId = params.id;
 
   const [activeTab, setActiveTab] = useState<DetailTab>("overview");
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("tab") === "deploys") setActiveTab("deploys");
+  }, [envId]);
   const [project, setProject] = useState<GhostShipProject | null>(null);
   const [projectEnvs, setProjectEnvs] = useState<GhostShipEnvironment[]>([]);
   const [env, setEnv] = useState<GhostShipEnvironment | null>(null);
@@ -49,9 +56,10 @@ export default function EnvironmentDetailPage() {
   const [selectedDeploymentId, setSelectedDeploymentId] = useState<string | null>(null);
 
   const [imageRef, setImageRef] = useState("");
+  const [search, setSearch] = useState("");
   const [varKey, setVarKey] = useState("");
   const [varValue, setVarValue] = useState("");
-  const [varKind, setVarKind] = useState<"config" | "secret">("config");
+  const [varKind, setVarKind] = useState<"config" | "secret">("secret");
   const [scalingMode, setScalingMode] = useState<"fixed" | "hibernate" | "hpa">("fixed");
   const [cpuReq, setCpuReq] = useState("100");
   const [cpuLim, setCpuLim] = useState("500");
@@ -205,6 +213,7 @@ export default function EnvironmentDetailPage() {
   }
 
   async function handleRollback(revisionId: string) {
+    if (!window.confirm("Roll back to the selected release and its saved configuration?")) return;
     setError(null);
     try {
       const res = await requestGhostShipApi<{ deployment_id: string }>(
@@ -222,11 +231,12 @@ export default function EnvironmentDetailPage() {
   async function handleSaveVariable(event: FormEvent) {
     event.preventDefault();
     setError(null);
+    if (!varValue && !window.confirm("Save an empty value for " + varKey + "?")) return;
     try {
       await requestGhostShipApi(`/api/v1/environments/${envId}/variables`, {
         method: "POST",
         body: JSON.stringify({
-          key: varKey.trim().toUpperCase(),
+          key: varKey.trim(),
           value: varValue,
           kind: varKind,
         }),
@@ -266,6 +276,15 @@ export default function EnvironmentDetailPage() {
     }
   }
 
+  if (!env && error) {
+    return (
+      <section role="alert" className="bento-tile tile-glass space-y-4 p-6">
+        <p>Could not load this project. ({error})</p>
+        <button className="pill-primary" onClick={() => void refreshAll()}>Retry</button>
+      </section>
+    );
+  }
+
   if (!env) {
     return <p className="text-sm text-muted">Loading project…</p>;
   }
@@ -292,7 +311,7 @@ export default function EnvironmentDetailPage() {
               href="/"
               className="inline-block text-xs text-muted hover:text-[#dce9eb]"
             >
-              ← Back to bento
+              ← Back to dashboard
             </a>
             <div className="flex flex-wrap items-center gap-3">
               <h1 className="text-2xl font-semibold tracking-tight text-[#ebf5f7]">
@@ -375,7 +394,7 @@ export default function EnvironmentDetailPage() {
             style={{ background: "rgba(232, 190, 140, 0.14)", color: "#edd0ad" }}
           >
             Settings changed outside deployd ({env.drift_summary.length} field
-            {env.drift_summary.length > 1 ? "s" : ""}). Redeploy or enable auto-repair under Deploys.
+            {env.drift_summary.length > 1 ? "s" : ""}). Redeploy or enable auto-repair under Settings.
           </div>
         )}
 
@@ -384,8 +403,10 @@ export default function EnvironmentDetailPage() {
             [
               ["overview", "Overview"],
               ["logs", "Logs"],
-              ["env", "Env vars"],
-              ["deploys", "Deploys"],
+              ["env", "Environment"],
+              ["network", "Networking"],
+              ["deploys", "Deployments"],
+              ["settings", "Settings"],
             ] as Array<[DetailTab, string]>
           ).map(([tabId, label]) => (
             <button
@@ -420,6 +441,7 @@ export default function EnvironmentDetailPage() {
       {/* Tab: Overview */}
       {activeTab === "overview" && (
         <div className="grid gap-5 md:grid-cols-3">
+          <EnvironmentState environment={env} />
           <section className="bento-tile tile-lavender space-y-4 p-6 md:col-span-2">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <div>
@@ -476,7 +498,12 @@ export default function EnvironmentDetailPage() {
             </div>
 
             <form onSubmit={handleDeploy} className="space-y-2">
+              <p className="break-words text-xs text-muted">
+                Paste the full image reference from your build, including @sha256.
+                Allowed source: {project?.allowed_image_prefix}
+              </p>
               <input
+                aria-label="Image digest"
                 value={imageRef}
                 onChange={(event) => setImageRef(event.target.value)}
                 placeholder="image@sha256:..."
@@ -499,213 +526,16 @@ export default function EnvironmentDetailPage() {
       {activeTab === "logs" && (
         <LiveLogPanel
           environmentId={envId}
+          builds={builds}
           deployments={deployments}
           selectedDeploymentId={selectedDeploymentId}
           onSelectDeployment={setSelectedDeploymentId}
         />
       )}
 
-      {/* Tab: Env vars (Edit / Replace only — no delete) */}
-      {activeTab === "env" && (
-        <section className="bento-tile tile-glass space-y-5 p-6">
-          <form
-            onSubmit={handleSaveVariable}
-            className="grid items-end gap-3 sm:grid-cols-12"
-          >
-            <div className="space-y-1 sm:col-span-4">
-              <label className="block pl-1 text-xs text-muted">Key</label>
-              <input
-                value={varKey}
-                onChange={(event) => setVarKey(event.target.value)}
-                placeholder="LOG_LEVEL"
-                className="bento-input font-mono"
-                required
-              />
-            </div>
-            <div className="space-y-1 sm:col-span-4">
-              <label className="block pl-1 text-xs text-muted">Value</label>
-              <input
-                value={varValue}
-                onChange={(event) => setVarValue(event.target.value)}
-                placeholder="info"
-                className="bento-input"
-                required
-              />
-            </div>
-            <div className="space-y-1 sm:col-span-2">
-              <label className="block pl-1 text-xs text-muted">Type</label>
-              <select
-                value={varKind}
-                onChange={(event) =>
-                  setVarKind(event.target.value as "config" | "secret")
-                }
-                className="bento-input"
-              >
-                <option value="config">Plain</option>
-                <option value="secret">Secret</option>
-              </select>
-            </div>
-            <div className="sm:col-span-2">
-              <button type="submit" className="pill-primary w-full">
-                Save
-              </button>
-            </div>
-          </form>
-
-          <div className="space-y-2">
-            {variables.length === 0 ? (
-              <p className="pl-1 text-xs text-subtle">No variables saved yet.</p>
-            ) : (
-              variables.map((variable) => (
-                <div
-                  key={`${variable.key}-${variable.version}`}
-                  className="bento-inset flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs"
-                >
-                  <div className="flex min-w-0 flex-wrap items-center gap-3 font-mono">
-                    <span className="text-[#ebf5f7]">{variable.key}</span>
-                    <span className="truncate text-muted">{variable.value}</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <span className="text-subtle">
-                      {variable.kind === "secret" ? "Secret" : "Plain"} · v{variable.version}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setVarKey(variable.key);
-                        setVarKind(variable.kind);
-                        setVarValue(
-                          variable.kind === "secret" ? "" : variable.value || "",
-                        );
-                      }}
-                      className="pill-btn px-3 py-1"
-                    >
-                      Edit
-                    </button>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-
-          <p className="pl-1 text-xs text-subtle">
-            Click Edit to replace any variable&apos;s value. Secrets are encrypted in PostgreSQL and hidden here. Redeploy to apply changes.
-          </p>
-        </section>
-      )}
-
-      {/* Tab: Deploys & settings */}
-      {activeTab === "deploys" && (
+      {activeTab === "settings" && project && (
         <div className="space-y-5">
-          <section className="bento-tile tile-glass space-y-3 p-6">
-            <h2 className="text-sm font-medium text-[#ebf5f7]">
-              Retained versions (rollback)
-            </h2>
-            {revisions.length === 0 ? (
-              <p className="text-xs text-subtle">No deployed versions yet.</p>
-            ) : (
-              revisions.map((revision) => {
-                const isCurrent = revision.id === env.active_revision_id;
-                return (
-                  <div
-                    key={revision.id}
-                    className="bento-inset flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs"
-                  >
-                    <div className="min-w-0 space-y-0.5">
-                      <div className="truncate font-mono text-[#dce9eb]">
-                        {revision.image_ref}
-                      </div>
-                      <div className="text-subtle">
-                        {revision.known_good ? "Known good" : "Unverified"}
-                        {revision.commit_sha ? ` · ${revision.commit_sha.slice(0, 8)}` : ""}
-                      </div>
-                    </div>
-                    {isCurrent ? (
-                      <span
-                        className="rounded-full px-3 py-1"
-                        style={{
-                          background: "rgba(130, 210, 190, 0.18)",
-                          color: "#a7e3d4",
-                        }}
-                      >
-                        Current
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => void handleRollback(revision.id)}
-                        className="pill-btn"
-                      >
-                        Roll back
-                      </button>
-                    )}
-                  </div>
-                );
-              })
-            )}
-          </section>
-
-          <section className="bento-tile tile-glass space-y-3 p-6">
-            <h2 className="text-sm font-medium text-[#ebf5f7]">
-              Recent deploys
-            </h2>
-            {deployments.length === 0 ? (
-              <p className="text-xs text-subtle">No deploys yet.</p>
-            ) : (
-              deployments.map((dep) => (
-                <div
-                  key={dep.id}
-                  onClick={() => {
-                    setSelectedDeploymentId(dep.id);
-                    setActiveTab("logs");
-                  }}
-                  className="bento-inset flex cursor-pointer flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs hover:brightness-110"
-                >
-                  <div className="space-y-0.5">
-                    <div className="text-[#dce9eb]">
-                      {dep.cause.replaceAll("_", " ")} ·{" "}
-                      <span className="font-mono text-muted">gen {dep.generation}</span>
-                    </div>
-                    {dep.error_reason && (
-                      <div style={{ color: "#f0b6b8" }}>{dep.error_reason}</div>
-                    )}
-                  </div>
-                  <StatusBadge status={dep.status} />
-                </div>
-              ))
-            )}
-          </section>
-
-          {builds.length > 0 && (
-            <section className="bento-tile tile-glass space-y-3 p-6">
-              <h2 className="text-sm font-medium text-[#ebf5f7]">CI builds</h2>
-              {builds.map((build) => (
-                <div
-                  key={build.id}
-                  className="bento-inset flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs"
-                >
-                  <span className="font-mono text-muted">
-                    run #{build.workflow_run_id} · {build.commit_sha.slice(0, 10)}
-                    {build.pr_number != null ? ` · PR #${build.pr_number}` : ""}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <StatusBadge status={build.status} />
-                    {build.run_url && (
-                      <a
-                        href={build.run_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-link-soft hover:underline"
-                      >
-                        Logs ↗
-                      </a>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </section>
-          )}
-
+          <ProjectSettings key={project.id} project={project} onSaved={() => void refreshAll()} />
           <section className="bento-tile tile-glass space-y-4 p-6 text-xs">
             <h2 className="text-sm font-medium text-[#ebf5f7]">
               Scaling &amp; resources
@@ -833,9 +663,252 @@ export default function EnvironmentDetailPage() {
               onClick={() => void handleSaveScalingPolicy()}
               className="pill-primary"
             >
-              Save settings
+              Save resources
             </button>
           </section>
+
+        </div>
+      )}
+      {activeTab === "network" && (
+        <NetworkLinks key={env.id} environment={env} onSaved={() => void refreshAll()} />
+      )}
+
+      {activeTab === "env" && (
+        <section className="bento-tile tile-glass space-y-5 p-6">
+          {!!env.pending_variables?.length && <p className="break-all text-sm text-amber-200">
+            Pending redeploy · {env.pending_variables.join(", ")}
+          </p>}
+          {env.kind === "production" && (
+            <EnvImport key={envId} environmentId={envId} project={displayName}
+              onSaved={(count) => {
+                setVarKey("");
+                setVarValue("");
+                setMessage(`Imported ${count} secret values. Redeploy to apply changes.`);
+                void refreshAll();
+              }} />
+          )}
+          <form
+            onSubmit={handleSaveVariable}
+            className="grid items-end gap-3 sm:grid-cols-12"
+          >
+            <div className="space-y-1 sm:col-span-4">
+              <label className="block pl-1 text-xs text-muted">Key</label>
+              <input
+                value={varKey}
+                onChange={(event) => setVarKey(event.target.value)}
+                placeholder="LOG_LEVEL"
+                className="bento-input font-mono"
+                required
+              />
+            </div>
+            <div className="space-y-1 sm:col-span-4">
+              <label className="block pl-1 text-xs text-muted">Value</label>
+              <input
+                type={varKind === "secret" ? "password" : "text"}
+                autoComplete="off"
+                value={varValue}
+                onChange={(event) => setVarValue(event.target.value)}
+                placeholder="info"
+                className="bento-input"
+              />
+            </div>
+            <div className="space-y-1 sm:col-span-2">
+              <label className="block pl-1 text-xs text-muted">Type</label>
+              <select
+                value={varKind}
+                onChange={(event) =>
+                  setVarKind(event.target.value as "config" | "secret")
+                }
+                className="bento-input"
+              >
+                <option value="config">Plain</option>
+                <option value="secret">Secret</option>
+              </select>
+            </div>
+            <div className="sm:col-span-2">
+              <button type="submit" className="pill-primary w-full">
+                Save
+              </button>
+            </div>
+          </form>
+
+          <input className="bento-input" type="search" aria-label="Search keys" placeholder="Search keys"
+            value={search} onChange={e => setSearch(e.target.value)} />
+          <div className="space-y-2">
+            {variables.length === 0 ? (
+              <p className="pl-1 text-xs text-subtle">No variables saved yet.</p>
+            ) : (
+              variables.filter(v => v.key.toLowerCase().includes(search.toLowerCase())).map((variable) => (
+                <div
+                  key={`${variable.key}-${variable.version}`}
+                  className="bento-inset flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs"
+                >
+                  <div className="flex min-w-0 flex-wrap items-center gap-3 font-mono">
+                    <span className="text-[#ebf5f7]">{variable.key}</span>
+                    <span className="truncate text-muted">{variable.value}</span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="text-subtle">
+                      {variable.kind === "secret" ? "Secret" : "Plain"} · v{variable.version}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setVarKey(variable.key);
+                        setVarKind(variable.kind);
+                        setVarValue(
+                          variable.kind === "secret" ? "" : variable.value || "",
+                        );
+                      }}
+                      className="pill-btn px-3 py-1"
+                    >
+                      Edit
+                    </button>
+                    <button type="button" className="pill-btn px-3 py-1" onClick={async () => {
+                      if (!window.confirm("Delete " + variable.key + " from the next deployment?")) return;
+                      try {
+                        await requestGhostShipApi("/api/v1/environments/" + envId + "/variables/" + variable.key + "?version=" + variable.version, { method: "DELETE" });
+                        setMessage("Variable deleted. Redeploy to apply changes.");
+                        setVarKey("");
+                        setVarValue("");
+                        await refreshAll();
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : "Delete failed");
+                      }
+                    }}>Delete</button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          <p className="pl-1 text-xs text-subtle">
+            Click Edit to replace any variable&apos;s value. Secrets are encrypted in PostgreSQL and hidden here. Redeploy to apply changes.
+          </p>
+        </section>
+      )}
+
+      {/* Tab: Deployments */}
+      {activeTab === "deploys" && (
+        <div className="space-y-5">
+          <section className="bento-tile tile-glass space-y-3 p-6">
+            <h2 className="text-sm font-medium text-[#ebf5f7]">
+              Retained versions (rollback)
+            </h2>
+            {revisions.length === 0 ? (
+              <p className="text-xs text-subtle">No deployed versions yet.</p>
+            ) : (
+              revisions.map((revision) => {
+                const isCurrent = revision.id === env.active_revision_id;
+                return (
+                  <div
+                    key={revision.id}
+                    className="bento-inset flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="truncate font-mono text-[#dce9eb]">
+                        {revision.image_ref}
+                      </div>
+                      <div className="text-subtle">
+                        {revision.known_good ? "Verified" : "Unverified"}
+                        {revision.created_at && ` · ${new Date(revision.created_at).toLocaleString()}`}
+                        {!!revision.changed_fields?.length && (
+                          <div>Changed since previous version · {revision.changed_fields.join(", ")}</div>
+                        )}
+                        {revision.commit_sha ? ` · ${revision.commit_sha.slice(0, 8)}` : ""}
+                      </div>
+                    </div>
+                    {isCurrent ? (
+                      <span
+                        className="rounded-full px-3 py-1"
+                        style={{
+                          background: "rgba(130, 210, 190, 0.18)",
+                          color: "#a7e3d4",
+                        }}
+                      >
+                        Current
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={!revision.known_good}
+                        onClick={() => void handleRollback(revision.id)}
+                        className="pill-btn"
+                      >
+                        Roll back
+                      </button>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </section>
+
+          <section className="bento-tile tile-glass space-y-3 p-6">
+            <h2 className="text-sm font-medium text-[#ebf5f7]">
+              Recent deploys
+            </h2>
+            {deployments.length === 0 ? (
+              <p className="text-xs text-subtle">No deploys yet.</p>
+            ) : (
+              deployments.map((dep) => (
+                <div
+                  key={dep.id}
+                  onClick={() => {
+                    setSelectedDeploymentId(dep.id);
+                    setActiveTab("logs");
+                  }}
+                  className="bento-inset flex cursor-pointer flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs hover:brightness-110"
+                >
+                  <div className="space-y-0.5">
+                    <div className="text-[#dce9eb]">
+                      {dep.cause.replaceAll("_", " ")} ·{" "}
+                      <span className="font-mono text-muted">Release {dep.generation}</span>
+                    </div>
+                    {dep.error_reason && (
+                      <details onClick={event => event.stopPropagation()} className="break-all text-rose-200">
+                        <summary>Failure details</summary>
+                        <p>{dep.error_reason}</p>
+                        <p>Current readiness check {project?.ready_path} on port {project?.default_port} · rollout limit {project?.rollout_timeout_seconds}s.</p>
+                        <p>Check app logs, image permissions and the listening port before retrying.</p>
+                      </details>
+                    )}
+                  </div>
+                  <StatusBadge status={dep.status} />
+                </div>
+              ))
+            )}
+          </section>
+
+          {builds.length > 0 && (
+            <section className="bento-tile tile-glass space-y-3 p-6">
+              <h2 className="text-sm font-medium text-[#ebf5f7]">CI builds</h2>
+              {builds.map((build) => (
+                <div
+                  key={build.id}
+                  className="bento-inset flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs"
+                >
+                  <span className="font-mono text-muted">
+                    run #{build.workflow_run_id} · {build.commit_sha.slice(0, 10)}
+                    {build.pr_number != null ? ` · PR #${build.pr_number}` : ""}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <StatusBadge status={build.status} />
+                    {build.run_url && (
+                      <a
+                        href={build.run_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-link-soft hover:underline"
+                      >
+                        Logs ↗
+                      </a>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </section>
+          )}
 
           <details className="bento-tile tile-glass px-6 py-4 text-xs">
             <summary className="cursor-pointer font-medium text-muted">

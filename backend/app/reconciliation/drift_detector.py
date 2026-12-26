@@ -55,6 +55,11 @@ def detect_deployment_drift(
             )
         return drifts
 
+    if observed.service_status == "foreign":
+        drifts.append(DriftItem("ownership_labels", "owned service", "foreign service", "critical"))
+    elif observed.service_status == "missing":
+        drifts.append(DriftItem("service", "present", "missing", "critical"))
+
     if not observed.exists:
         if desired_state in ("running", "sleeping", "stopped") and desired_image_ref:
             drifts.append(

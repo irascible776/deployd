@@ -117,6 +117,7 @@ def renew_environment_lock(
               AND owner_job_id = :job_id
               AND worker_id = :worker_id
               AND fence_epoch = :fence_epoch
+              AND lease_until >= :now
             RETURNING environment_id
             """
         ),

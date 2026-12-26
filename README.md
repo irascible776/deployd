@@ -46,32 +46,15 @@ Trace what happens when you push commit `abc123` to `main` on a registered repos
 
 ---
 
-## Local Quickstart (`k3d` + PostgreSQL 16)
+## Local platform installation
+
+Phase 1 implementation is pending live validation. See the [completion plan](deployd_completion_plan.md) and [prerequisites, credentials and restore procedure](scripts/readme_scripts.md).
 
 ```bash
-# 1. Start local k3d-ghostship cluster (HTTP :8080, HTTPS :8443)
-./infra/local/start_local_cluster.sh
-
-# 2. Start PostgreSQL 16 on 127.0.0.1:5433 (matches backend/app/config.py default)
-docker start ghostship-postgres
-
-# 3. Migrate schema & run FastAPI control plane
-cd backend
-.venv/bin/alembic upgrade head
-.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
-
-# 4. In a second terminal, start one or more deployment workers
-cd backend
-.venv/bin/python -m app.worker
-
-# 5. In a third terminal, start Next.js dashboard (proxies /api/v1/* to :8000)
-cd frontend
-npm run dev
+./scripts/start_local.sh
 ```
 
-*(Optionally run `wake_gateway/` on `:8090` when testing Ghost Mode, and install Prometheus/Grafana via `infra/observability/prometheus_values.yaml`.)*
-
----
+The dedicated deployd-local cluster serves the [dashboard](http://deployd.localtest.me:8081) through Traefik. PostgreSQL uses a local persistent claim. The previous ghostship installation stays separate. Use the lifecycle scripts for status, stop and backup.
 
 ## Known Limitations & Trust Boundaries
 
@@ -83,3 +66,27 @@ npm run dev
 - **Kubernetes Secrets:** Values are Fernet-encrypted in PostgreSQL, but K8s `Secret` objects are base64-encoded unless cluster etcd encryption is configured.
 - **Cloud provisioning:** AWS Terraform templates live in [infra/terraform/](infra/terraform/readme_terraform.md) and are **never** applied without verifying credits/region and explicit owner approval.
 
+
+### Local startup and secret import
+
+With [local prerequisites](scripts/readme_scripts.md) installed, run
+`./scripts/start_local.sh`. Open the dashboard, create a project using the
+trusted image repository and set the app port and probe paths. Open the project
+card and select **Env vars → Import .env**. On Linux, press Ctrl+H in the file
+chooser to show hidden files if needed. Selecting the file sends it to the
+local API for a preview. Review the production project and the new and replaced
+keys, then confirm. Every imported value becomes a secret. Unlisted keys remain
+unchanged. Use literal values because references do not expand. Import is disabled
+for PR previews. Deploy the immutable image digest from Overview to apply changes.
+
+### Networking between deployed apps
+
+Use [Networking](guide/m4_dashboard_auth_and_live_logs.md#connecting-two-applications) on the receiving app to grant a production caller access. The internal URL is for application servers in the same cluster. Browsers use the public URL. See [the live networking report](docs/phase2_live_test_report.md).
+
+### Changing configuration
+
+See [runtime variables and public build settings](guide/m4_dashboard_auth_and_live_logs.md#changing-application-configuration). Runtime changes need a new deployment. Public frontend arguments need a new image. Keep secrets out of Docker build contexts, build arguments and browser bundles.
+
+### Dashboard and monitoring checks
+
+The [dashboard acceptance report](docs/phase5_live_test_report.md) covers Chrome and the Kubernetes installation. The [monitoring report](docs/phase6_monitoring.md) includes SSE reconnects, controlled request counts, Grafana provisioning and the limits of pod log retention. See [remaining live checks](docs/remaining_live_checks.md) for the scope of local registry and preview tests.

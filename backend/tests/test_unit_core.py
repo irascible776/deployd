@@ -389,3 +389,62 @@ def test_prometheus_memory_history_parser_and_unavailable_fallback() -> None:
     assert empty["status"] == "unavailable"
     assert empty["points"] == []
 
+
+
+def test_private_callers_are_limited_to_production_http() -> None:
+    from app.orchestrator.manifest_builder import build_network_policy_manifest
+
+    caller = "gs-frontend-abcd-prod"
+    default = build_network_policy_manifest(_sample_spec())["spec"]
+    assert "Ingress" in default["policyTypes"]
+    assert caller not in str(default)
+    for rule in default["ingress"]:
+        assert rule["from"]
+        for peer in rule["from"]:
+            assert peer == {"podSelector": {}} or peer["namespaceSelector"]["matchLabels"][
+                "kubernetes.io/metadata.name"
+            ] in {"gs-platform", "kube-system"}
+    linked = _sample_spec(allowed_source_namespaces=(caller,))
+    rules = build_network_policy_manifest(linked)["spec"]["ingress"]
+    grants = [rule for rule in rules if caller in str(rule)]
+    assert len(grants) == 1
+    assert grants[0]["ports"] == [{"port": "http", "protocol": "TCP"}]
+    preview = _sample_spec(environment_kind="preview", allowed_source_namespaces=(caller,))
+    assert build_network_policy_manifest(preview)["spec"] == default
+
+
+def test_release_probe_budgets_and_hpa_reservation() -> None:
+    from app.config import ProbeTimings
+    from app.db.models import Environment
+    from app.deployments.deployment_service import reserved_replicas
+
+    settings = GhostShipSettings(startup_period_seconds=7, readiness_timeout_seconds=4)
+    snapshot = settings.model_dump(include=set(ProbeTimings.model_fields))
+    spec = _sample_spec(probe_timings=ProbeTimings.model_validate(snapshot))
+    container = build_deployment_manifest(spec)["spec"]["template"]["spec"]["containers"][0]
+    assert container["startupProbe"]["periodSeconds"] == 7
+    assert container["readinessProbe"]["timeoutSeconds"] == 4
+    assert "secrets_master_key" not in snapshot
+    env = Environment(scaling_mode="hpa", desired_replicas=1, hpa_max_replicas=5)
+    assert reserved_replicas(env) == 5
+    env.scaling_mode = "fixed"
+    assert reserved_replicas(env) == 1
+
+
+def test_revision_changes_do_not_disclose_values() -> None:
+    from app.db.models import Revision
+    from app.main import changed_revision_fields
+
+    before = Revision(config_snapshot={"secret_versions": {"TOKEN": 1}})
+    after = Revision(config_snapshot={"secret_versions": {"TOKEN": 2}, "config_env": {"MODE": "private"}})
+    assert changed_revision_fields(after, before) == ["config_env.MODE", "secret_versions.TOKEN"]
+
+
+def test_quota_reserves_cpu_and_memory_for_draining_pod_during_rollback() -> None:
+    from app.orchestrator.manifest_builder import build_resource_quota_manifest
+
+    spec = _sample_spec(replicas=1, memory_limit_mib=96)
+    quota = build_resource_quota_manifest(spec)["spec"]["hard"]
+    assert quota["pods"] == "3"
+    assert quota["requests.cpu"] == "300m"
+    assert quota["limits.memory"] == "288Mi"

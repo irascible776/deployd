@@ -69,3 +69,11 @@ Keep each runbook 1 page max: **Symptom → What to check (exact commands/panels
 - [x] Controlled fault & rollback verification recorded in `docs/benchmarks/2026-12-19_full_e2e_suite/`; browser visual screenshots still pending Chrome remote debugging.
 - [x] `M0–M6` local core MVP live stack is verified!
 
+
+## Local dashboard and application logs
+
+Open an environment and choose Logs. Application shows a selected pod or the first available pod. Previous crash reads the previous container instance in that pod. Deployment shows persisted release events. Build links to the matching GitHub Actions run. Search and severity filters apply to the visible buffer. Pause closes the stream. Resume can miss entries that have already left the Kubernetes tail. Copy and download include only the filtered buffer, capped at 1,000 lines.
+
+For live checks use the dashboard ingress on port 8081. Traefik sends /api/v1 directly to FastAPI. Kubernetes timestamps distinguish repeated messages with different times. The server resumes after the last matching event ID. If the cursor falls outside the available window the server sends a gap event and the available tail. Pod logs are ephemeral.
+
+See [monitoring results](../docs/phase6_monitoring.md) before interpreting a missing series as zero.

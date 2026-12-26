@@ -1,0 +1,23 @@
+[36mINFO[0m[0000] portmapping '127.0.0.1:8082:80' targets the loadbalancer: defaulting to [servers:*:proxy agents:*:proxy] 
+[36mINFO[0m[0000] portmapping '127.0.0.1:8445:443' targets the loadbalancer: defaulting to [servers:*:proxy agents:*:proxy] 
+[36mINFO[0m[0000] Prep: Network                                
+[36mINFO[0m[0000] Created network 'k3d-deployd-demo'           
+[36mINFO[0m[0000] Created image volume k3d-deployd-demo-images 
+[36mINFO[0m[0000] Starting new tools node...                   
+[36mINFO[0m[0001] Starting node 'k3d-deployd-demo-tools'       
+[36mINFO[0m[0001] Creating node 'k3d-deployd-demo-server-0'    
+[36mINFO[0m[0002] Creating LoadBalancer 'k3d-deployd-demo-serverlb' 
+[36mINFO[0m[0002] Using the k3d-tools node to gather environment information 
+[36mINFO[0m[0003] HostIP: using network gateway 172.20.0.1 address 
+[36mINFO[0m[0003] Starting cluster 'deployd-demo'              
+[36mINFO[0m[0003] Starting servers...                          
+[36mINFO[0m[0004] Starting node 'k3d-deployd-demo-server-0'    
+[36mINFO[0m[0020] All agents already running.                  
+[36mINFO[0m[0020] Starting helpers...                          
+[36mINFO[0m[0021] Starting node 'k3d-deployd-demo-serverlb'    
+[36mINFO[0m[0030] Injecting records for hostAliases (incl. host.k3d.internal) and for 2 network members into CoreDNS configmap... 
+[36mINFO[0m[0032] Cluster 'deployd-demo' created successfully! 
+[36mINFO[0m[0032] You can now use it like this:                
+export KUBECONFIG=$(k3d kubeconfig write deployd-demo)
+kubectl cluster-info
+error: no matching resources found

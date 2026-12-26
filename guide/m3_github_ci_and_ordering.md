@@ -66,3 +66,5 @@ You can test webhooks locally using `smee.io` or `cloudflared tunnel` pointed at
 - [ ] Invalid HMAC, unknown repo, or wrong workflow path is rejected (`401`/`403`) with zero DB/K8s side effects.
 - [ ] Simulated slow old build finishing *after* a newer build is marked `superseded` and never becomes active.
 
+
+Install both [workflow templates](../examples/github_workflow/readme_github_workflow.md). Test a successful push and check the original run ID and digest. A failing test must stop the push and a failed build must leave the active revision serving traffic.

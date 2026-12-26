@@ -1,0 +1,9 @@
+{
+  "phase": "after",
+  "errors": [],
+  "history": "deployd\nDashboard\nProjects\nDeployments\nMonitoring ↗\nQueue\n← Back to dashboard\nrelease-6c7cfb\nDegraded\nhttp://release-6c7cfb.localtest.me:8081 ↗\nCopy\n· Updated just now\nPause\nRestart\nRemove\nOverview\nLogs\nEnvironment\nNetworking\nDeployments\nSettings\nRetained versions (rollback)\nlocalhost/phase7@sha256:b8f173f31cc6e7f1e3aa0fce99c383277cfa4c3ecf1d269bc8cf850a8956fdbe\nUnverified\nRoll back\nlocalhost/phase7@sha256:b8f173f31cc6e7f1e3aa0fce99c383277cfa4c3ecf1d269bc8cf850a8956fdbe\nUnverified\nRoll back\nlocalhost/phase7@sha256:b8f173f31cc6e7f1e3aa0fce99c383277cfa4c3ecf1d269bc8cf850a8956fdbe\nUnverified\nRoll back\nlocalhost/phase7@sha256:b8f173f31cc6e7f1e3aa0fce99c383277cfa4c3ecf1d269bc8cf850a8956fdbe\nUnverified\nRoll back\nlocalhost/phase7@sha256:b8f173f31cc6e7f1e3aa0fce99c383277cfa4c3ecf1d269bc8cf850a8956fdbe\nKnown good\nCurrent\nlocalhost/phase7@sha256:b8f173f31cc6e7f1e3aa0fce99c383277cfa4c3ecf1d269bc8cf850a8956fdbe\nKnown good\nRoll back\nRecent deploys\nmanual deploy · Release 7\nFailure details\nRollback failed\nmanual deploy · Release 6\nFailure details\nRolled back\nmanual deploy · Release 5\nFailure details\nRolled back\nmanual deploy · Release 4\nFailure details\nRolled back\nmanual deploy · Release 3\nRunning\nmanual deploy · Release 2\nRunning\nInternal info",
+  "live": {
+    "status": 200,
+    "body": "v2"
+  }
+}

@@ -1,0 +1,1 @@
+Chrome, local TLS, self-signed certificate, restored database [ 200, 200, [ 'release-demo' ] ] Secure HttpOnly SameSite=Lax

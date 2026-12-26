@@ -1,0 +1,31 @@
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 627     11.349514/s
+    checks_succeeded...: 100.00% 627 out of 627
+    checks_failed......: 0.00%   0 out of 627
+
+    ✓ healthy release
+
+    CUSTOM
+    release_responses..............: 627   11.349514/s
+
+    HTTP
+    http_req_duration..............: avg=11.42ms  min=909.84µs med=7.34ms   max=299.37ms p(90)=20.49ms  p(95)=30.09ms 
+      { expected_response:true }...: avg=11.42ms  min=909.84µs med=7.34ms   max=299.37ms p(90)=20.49ms  p(95)=30.09ms 
+    http_req_failed................: 0.00% 0 out of 627
+    http_reqs......................: 627   11.349514/s
+
+    EXECUTION
+    iteration_duration.............: avg=263.62ms min=251.35ms med=259.44ms max=561.61ms p(90)=274.51ms p(95)=284.17ms
+    iterations.....................: 627   11.349514/s
+    vus............................: 3     min=3        max=3
+    vus_max........................: 3     min=3        max=3
+
+    NETWORK
+    data_received..................: 48 kB 874 B/s
+    data_sent......................: 55 kB 999 B/s
+
+
+

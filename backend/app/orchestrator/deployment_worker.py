@@ -231,6 +231,33 @@ def _execute_job_under_lock(
     settings: GhostShipSettings,
 ) -> str:
     session_factory = get_session_factory()
+    if job.job_type == "network":
+        # Read current permissions under the environment lease. Never restart
+        # the workload or advance its release generation for an access change.
+        with session_factory() as session:
+            _ensure_still_fenced(session, env_lock, lease_lost)
+            env = session.get(Environment, job.environment_id)
+            spec = None
+            if env and not env.tombstone and env.desired_state != "deleted" and (job.payload.get("reason") != "drift_repair" or (env.auto_repair_drift and env.desired_generation == job.generation)):
+                revision_id = env.active_revision_id or env.desired_revision_id
+                revision = session.get(Revision, revision_id) if revision_id else None
+                project = session.get(Project, env.project_id)
+                if revision and project:
+                    spec = build_workload_spec_from_revision(
+                        session, project, env, revision, env.desired_generation, settings
+                    )
+        if spec:
+            k8s_client.apply_namespaced_object(
+                kind="NetworkPolicy", namespace=spec.namespace, name="isolate-environment",
+                manifest=build_network_policy_manifest(spec), environment_id=spec.environment_id,
+            )
+        with session_factory() as session:
+            _ensure_still_fenced(session, env_lock, lease_lost)
+            complete_job_with_fence(
+                session, job_id=job.id, worker_id=worker_id, lease_epoch=job.lease_epoch,
+                final_state="succeeded" if spec else "cancelled",
+            )
+        return "network_updated" if spec else "cancelled"
     if job.job_type == "delete":
         return _run_delete_job(job, worker_id, env_lock, lease_lost, k8s_client)
     if job.job_type == "stop":
@@ -284,22 +311,21 @@ def _apply_full_workload_manifests(
         manifest=build_network_policy_manifest(spec),
         environment_id=spec.environment_id,
     )
-    if spec.config_env:
-        k8s_client.apply_namespaced_object(
-            kind="ConfigMap",
-            namespace=spec.namespace,
-            name=CONFIGMAP_NAME,
-            manifest=build_configmap_manifest(spec),
-            environment_id=spec.environment_id,
-        )
-    if spec.secret_env:
-        k8s_client.apply_namespaced_object(
-            kind="Secret",
-            namespace=spec.namespace,
-            name=SECRET_NAME,
-            manifest=build_secret_manifest(spec),
-            environment_id=spec.environment_id,
-        )
+    # Replace both objects even when empty to clear the last removed key.
+    k8s_client.apply_namespaced_object(
+        kind="ConfigMap",
+        namespace=spec.namespace,
+        name=CONFIGMAP_NAME,
+        manifest=build_configmap_manifest(spec),
+        environment_id=spec.environment_id,
+    )
+    k8s_client.apply_namespaced_object(
+        kind="Secret",
+        namespace=spec.namespace,
+        name=SECRET_NAME,
+        manifest=build_secret_manifest(spec),
+        environment_id=spec.environment_id,
+    )
     k8s_client.apply_namespaced_object(
         kind="Deployment",
         namespace=spec.namespace,
@@ -413,6 +439,11 @@ def _wait_for_rollout_health(
                 f"unavailable={observed.unavailable_replicas} "
                 f"endpoints={observed.ready_endpoint_count}"
             )
+        if observed.ready_path and observed.container_port:
+            last_reason += (
+                f". Check readiness at {observed.ready_path} on port {observed.container_port}"
+                " and bind to 0.0.0.0"
+            )
         time.sleep(poll_interval_seconds)
 
     return False, last_reason
@@ -448,7 +479,8 @@ def _run_deploy_job(
             return "cancelled_missing_env"
 
         if (
-            env.tombstone
+            (job.payload.get("reason") == "drift_repair" and not env.auto_repair_drift)
+            or env.tombstone
             or env.desired_state == "deleted"
             or job.generation < env.desired_generation
         ):
@@ -548,7 +580,7 @@ def _run_deploy_job(
         expected_generation=job.generation,
         expected_image_ref=spec.image_ref,
         expected_min_replicas=expected_min,
-        timeout_seconds=settings.rollout_timeout_seconds,
+        timeout_seconds=spec.rollout_timeout_seconds,
         poll_interval_seconds=settings.rollout_poll_interval_seconds,
         lease_lost=lease_lost,
     )
@@ -660,7 +692,7 @@ def _run_deploy_job(
             if previous_spec.scaling_mode == "hpa"
             else max(1, previous_spec.replicas)
         ),
-        timeout_seconds=settings.rollout_timeout_seconds,
+        timeout_seconds=previous_spec.rollout_timeout_seconds,
         poll_interval_seconds=settings.rollout_poll_interval_seconds,
         lease_lost=lease_lost,
     )
@@ -692,6 +724,8 @@ def _run_deploy_job(
             env.observed_status = "running" if rollback_healthy else "degraded"
             if rollback_healthy:
                 env.active_revision_id = uuid.UUID(previous_spec.revision_id)
+                env.desired_revision_id = env.active_revision_id
+                env.observed_generation = job.generation
 
         complete_job_with_fence(
             session,
@@ -738,7 +772,8 @@ def _run_stop_job(
     with session_factory() as session:
         _ensure_still_fenced(session, env_lock, lease_lost)
         env = session.get(Environment, job.environment_id)
-        if env is not None and env.desired_state == "stopped":
+        if env and env.desired_state == "stopped" and env.desired_generation == job.generation:
+            env.observed_generation = job.generation
             env.observed_status = "stopped"
             record_deployment_event(
                 session,
@@ -793,7 +828,7 @@ def _run_start_job(
         expected_min_replicas=spec.hpa_min_replicas
         if spec.scaling_mode == "hpa"
         else target_replicas,
-        timeout_seconds=settings.rollout_timeout_seconds,
+        timeout_seconds=spec.rollout_timeout_seconds,
         poll_interval_seconds=settings.rollout_poll_interval_seconds,
         lease_lost=lease_lost,
     )
@@ -803,7 +838,8 @@ def _run_start_job(
     with session_factory() as session:
         _ensure_still_fenced(session, env_lock, lease_lost)
         env = session.get(Environment, job.environment_id)
-        if env is not None:
+        if env and env.desired_state == "running" and env.desired_generation == job.generation:
+            env.observed_generation = job.generation
             env.observed_status = "running"
             env.last_activity_at = datetime.now(UTC)
             record_deployment_event(

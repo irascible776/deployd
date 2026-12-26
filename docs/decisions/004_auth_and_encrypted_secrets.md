@@ -20,3 +20,11 @@ GhostShip starts as a personal, single-operator platform for trusted repositorie
 - Base64-encoded Kubernetes `Secret` objects are *not* encrypted at rest unless cluster etcd encryption is configured; document this limitation clearly.
 - Rotating `SECRETS_MASTER_KEY` requires a dedicated re-encryption script (note in runbooks later).
 
+
+## Versioned configuration and removal
+
+File, paste and drop share the production-only dotenv endpoint. The review token binds the exact bytes, destination, merge or replace mode, and current key versions. Confirmation locks the environment and rejects stale reviews. Empty values are valid. Replacement removes every omitted runtime key, including plain configuration, but never changes project build arguments.
+
+Each change appends a version. Deleting appends a marker with no value. A release stores the plain configuration and secret version numbers, and the worker reads encrypted values by environment, key and version. Consequently an older revision can restore an earlier credential. Deletion is not secure erasure. Revoke compromised credentials at the provider. Back up the encryption key separately from PostgreSQL.
+
+Public build arguments are plaintext project metadata. The sample GitHub workflow consumes the repository variable DEPLOYD_PUBLIC_BUILD_ARGS. The operator copies the reviewed arguments into that variable. The control plane has no permission to modify the GitHub repository. Build arguments never come from encrypted runtime values.

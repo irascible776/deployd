@@ -1,0 +1,52 @@
+{
+  "phase": "final",
+  "errors": [],
+  "history": "cts\nDeployments\nMonitoring ↗\nQueue\n← Back to dashboard\nrelease-6c7cfb\nRunning\nhttp://release-6c7cfb.localtest.me:8081 ↗\nCopy\n· Updated just now\nPause\nRestart\nRemove\nOverview\nLogs\nEnvironment\nNetworking\nDeployments\nSettings\nRetained versions (rollback)\nlocalhost/phase7@sha256:d1d9197d5b605f6663676f7d3a426f6c39703624caf8a6869c574eb20562ed6a\nUnverified · 26/12/2026, 13:10:24\nChanged since previous version · probe_timings, rollout_timeout_seconds\nRoll back\nlocalhost/phase7@sha256:d1d9197d5b605f6663676f7d3a426f6c39703624caf8a6869c574eb20562ed6a\nUnverified · 26/12/2026, 13:04:38\nChanged since previous version · config_env.PROBE_MODE\nRoll back\nlocalhost/phase7@sha256:b8f173f31cc6e7f1e3aa0fce99c383277cfa4c3ecf1d269bc8cf850a8956fdbe\nVerified · 26/12/2026, 13:03:03\nChanged since previous version · rollout_timeout_seconds\nRoll back\nlocalhost/phase7@sha256:b8f173f31cc6e7f1e3aa0fce99c383277cfa4c3ecf1d269bc8cf850a8956fdbe\nUnverified · 26/12/2026, 13:01:19\nChanged since previous version · config_env.PROBE_MODE\nRoll back\nlocalhost/phase7@sha256:b8f173f31cc6e7f1e3aa0fce99c383277cfa4c3ecf1d269bc8cf850a8956fdbe\nUnverified · 26/12/2026, 13:00:43\nChanged since previous version · config_env.PROBE_MODE\nRoll back\nlocalhost/phase7@sha256:b8f173f31cc6e7f1e3aa0fce99c383277cfa4c3ecf1d269bc8cf850a8956fdbe\nUnverified · 26/12/2026, 13:00:05\nChanged since previous version · config_env.PROBE_MODE\nRoll back\nlocalhost/phase7@sha256:b8f173f31cc6e7f1e3aa0fce99c383277cfa4c3ecf1d269bc8cf850a8956fdbe\nUnverified · 26/12/2026, 12:59:25\nChanged since previous version · config_env.PROBE_MODE\nRoll back\nlocalhost/phase7@sha256:b8f173f31cc6e7f1e3aa0fce99c383277cfa4c3ecf1d269bc8cf850a8956fdbe\nVerified · 26/12/2026, 12:59:18\nChanged since previous version · config_env.PROBE_MODE\nRoll back\nlocalhost/phase7@sha256:b8f173f31cc6e7f1e3aa0fce99c383277cfa4c3ecf1d269bc8cf850a8956fdbe\nVerified · 26/12/2026, 12:59:03\nCurrent\nRecent deploys\nmanual deploy · Release 11\nFailure details\nRolled back\nmanual deploy · Release 10\nFailure details\nRollback failed\nmanual rollback · Release 9\nRunning\nmanual deploy · Release 8\nRunning\nmanual deploy · Release 7\nFailure details\nRollback failed\nmanual deploy · Release 6\nFailure details\nRolled back\nmanual deploy · Release 5\nFailure details\nRolled back\nmanual deploy · Release 4\nFailure details\nRolled back\nmanual deploy · Release 3\nRunning\nmanual deploy · Release 2\nRunning\nInternal info",
+  "rollbackButtons": [
+    {
+      "disabled": true,
+      "title": "",
+      "text": "Roll back"
+    },
+    {
+      "disabled": true,
+      "title": "",
+      "text": "Roll back"
+    },
+    {
+      "disabled": false,
+      "title": "",
+      "text": "Roll back"
+    },
+    {
+      "disabled": true,
+      "title": "",
+      "text": "Roll back"
+    },
+    {
+      "disabled": true,
+      "title": "",
+      "text": "Roll back"
+    },
+    {
+      "disabled": true,
+      "title": "",
+      "text": "Roll back"
+    },
+    {
+      "disabled": true,
+      "title": "",
+      "text": "Roll back"
+    },
+    {
+      "disabled": false,
+      "title": "",
+      "text": "Roll back"
+    }
+  ],
+  "unverifiedRows": 6,
+  "live": {
+    "status": 200,
+    "body": "v1"
+  }
+}

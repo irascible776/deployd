@@ -5,6 +5,10 @@ export interface GhostShipProject {
   repo_id: number | null;
   repo_full_name: string | null;
   production_branch: string;
+  rollout_timeout_seconds: number;
+  public_build_args: Record<string, string>;
+  dockerfile_path: string;
+  build_context: string;
   allowed_image_prefix: string;
   default_port: number;
   ready_path: string;
@@ -30,6 +34,9 @@ export interface GhostShipEnvironment {
   namespace: string;
   hostname: string;
   url: string;
+  internal_url: string;
+  pending_variables?: string[];
+  allowed_caller_environment_ids: string[];
   desired_state: string;
   desired_sha: string | null;
   desired_revision_id: string | null;
@@ -79,6 +86,7 @@ export interface GhostShipRevision {
   image_ref: string;
   commit_sha: string | null;
   known_good: boolean;
+  changed_fields?: string[];
   verified_at: string | null;
   created_at: string | null;
 }
@@ -203,6 +211,7 @@ export async function requestGhostShipApi<T>(
   options: RequestInit = {},
 ): Promise<T> {
   const response = await fetch(path, {
+    signal: AbortSignal.timeout(15000),
     ...options,
     credentials: "include",
     headers: {

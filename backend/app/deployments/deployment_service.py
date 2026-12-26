@@ -5,11 +5,11 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, tuple_
 from sqlalchemy.orm import Session
 
 from app.auth.secrets_cipher import decrypt_secret_value
-from app.config import GhostShipSettings
+from app.config import GhostShipSettings, ProbeTimings
 from app.db.models import Deployment, Environment, EnvironmentVariable, Job, Project, Revision
 from app.errors import PermanentDeploymentError
 from app.jobs.job_queue import cancel_queued_jobs_for_older_generations, enqueue_job_idempotently
@@ -21,6 +21,7 @@ from app.orchestrator.manifest_builder import (
     validate_image_digest_reference,
 )
 from app.resources.capacity_admission import (
+    ROLLOUT_HEADROOM_PODS,
     ClusterCapacityBudget,
     EnvironmentResourceRequest,
     check_capacity_admission,
@@ -59,32 +60,34 @@ def validate_scaling_policy(
             )
 
 
-def load_active_env_vars_for_environment(
-    session: Session,
-    environment_id: uuid.UUID,
-    settings: GhostShipSettings,
-) -> tuple[dict[str, str], dict[str, str]]:
-    """Return latest version of (config_env, decrypted_secret_env) for this environment."""
-    rows = (
-        session.execute(
-            select(EnvironmentVariable)
-            .where(EnvironmentVariable.environment_id == environment_id)
-            .order_by(EnvironmentVariable.key.asc(), EnvironmentVariable.version.asc())
-        )
-        .scalars()
-        .all()
+def latest_variables(session: Session, environment_id: uuid.UUID) -> dict[str, EnvironmentVariable]:
+    rows = session.scalars(
+        select(EnvironmentVariable)
+        .where(EnvironmentVariable.environment_id == environment_id)
+        .order_by(EnvironmentVariable.key, EnvironmentVariable.version.desc())
+        .distinct(EnvironmentVariable.key)
     )
+    return {row.key: row for row in rows}
 
-    config_env: dict[str, str] = {}
-    secret_env: dict[str, str] = {}
-    for row in rows:
-        if row.kind == "config":
-            config_env[row.key] = row.plain_value or ""
-            secret_env.pop(row.key, None)
-        elif row.kind == "secret" and row.encrypted_value:
-            secret_env[row.key] = decrypt_secret_value(row.encrypted_value, settings)
-            config_env.pop(row.key, None)
-    return config_env, secret_env
+
+def pending_variable_keys(session: Session, env: Environment) -> list[str]:
+    active = session.get(Revision, env.active_revision_id) if env.active_revision_id else None
+    snapshot = active.config_snapshot if active else {}
+    applied = snapshot.get("config_env", {})
+    secrets = snapshot.get("secret_versions", {})
+    pending = set(applied) | set(secrets)
+    for key, row in latest_variables(session, env.id).items():
+        if row.kind == "deleted":
+            continue
+        if row.kind == "secret":
+            matches = secrets.get(key) == row.version
+        else:
+            matches = applied.get(key) == row.plain_value
+        if matches:
+            pending.discard(key)
+        else:
+            pending.add(key)
+    return sorted(pending)
 
 
 def build_config_snapshot(
@@ -93,26 +96,17 @@ def build_config_snapshot(
     env: Environment,
 ) -> dict[str, Any]:
     """Store non-secret config + secret version metadata so rollbacks are reproducible."""
-    rows = (
-        session.execute(
-            select(EnvironmentVariable)
-            .where(EnvironmentVariable.environment_id == env.id)
-            .order_by(EnvironmentVariable.key.asc(), EnvironmentVariable.version.asc())
-        )
-        .scalars()
-        .all()
-    )
+    rows = latest_variables(session, env.id).values()
     secret_versions: dict[str, int] = {}
     config_values: dict[str, str] = {}
     for row in rows:
         if row.kind == "secret":
             secret_versions[row.key] = row.version
-            config_values.pop(row.key, None)
-        else:
+        elif row.kind == "config":
             config_values[row.key] = row.plain_value or ""
-            secret_versions.pop(row.key, None)
 
     return {
+        "rollout_timeout_seconds": project.rollout_timeout_seconds,
         "container_port": project.default_port,
         "ready_path": project.ready_path,
         "health_path": project.health_path,
@@ -130,6 +124,26 @@ def build_config_snapshot(
     }
 
 
+def resolve_allowed_namespaces(
+    session: Session, project: Project, env: Environment
+) -> tuple[str, ...]:
+    caller_ids = [uuid.UUID(value) for value in env.allowed_caller_environment_ids]
+    caller_namespaces: tuple[str, ...] = ()
+    if caller_ids and env.kind == "production":
+        callers = session.execute(
+            select(Environment.namespace)
+            .join(Project, Project.id == Environment.project_id)
+            .where(
+                Environment.id.in_(caller_ids),
+                Environment.kind == "production",
+                Environment.tombstone.is_(False),
+                Project.owner_id == project.owner_id,
+            )
+        ).scalars().all()
+        caller_namespaces = tuple(sorted(set(callers)))
+    return caller_namespaces
+
+
 def build_workload_spec_from_revision(
     session: Session,
     project: Project,
@@ -141,7 +155,22 @@ def build_workload_spec_from_revision(
     replicas_override: int | None = None,
 ) -> DesiredWorkloadSpec:
     snapshot = revision.config_snapshot or {}
-    _, secret_env = load_active_env_vars_for_environment(session, env.id, settings)
+    # Load only the versions approved for this revision, scoped to this environment.
+    secret_env: dict[str, str] = {}
+    versions = snapshot.get("secret_versions", {})
+    if versions:
+        rows = session.scalars(
+            select(EnvironmentVariable).where(
+                EnvironmentVariable.environment_id == env.id,
+                EnvironmentVariable.kind == "secret",
+                tuple_(EnvironmentVariable.key, EnvironmentVariable.version).in_(list(versions.items())),
+            )
+        )
+        for row in rows:
+            if row.encrypted_value:
+                secret_env[row.key] = decrypt_secret_value(row.encrypted_value, settings)
+        if secret_env.keys() != versions.keys():
+            raise PermanentDeploymentError("SECRET_VERSION_MISSING", "Missing revision secret")
     config_env = dict(snapshot.get("config_env", {}))
     desired_replicas = (
         replicas_override
@@ -150,6 +179,8 @@ def build_workload_spec_from_revision(
     )
     if env.desired_state in ("stopped", "sleeping"):
         desired_replicas = 0
+
+    caller_namespaces = resolve_allowed_namespaces(session, project, env)
 
     return DesiredWorkloadSpec(
         project_id=str(project.id),
@@ -161,6 +192,10 @@ def build_workload_spec_from_revision(
         generation=generation,
         image_ref=revision.image_ref,
         container_port=int(snapshot.get("container_port", project.default_port)),
+        rollout_timeout_seconds=snapshot.get("rollout_timeout_seconds") or settings.rollout_timeout_seconds,
+        probe_timings=ProbeTimings.model_validate(
+            snapshot.get("probe_timings", settings.model_dump(include=set(ProbeTimings.model_fields)))
+        ),
         ready_path=str(snapshot.get("ready_path", project.ready_path)),
         health_path=str(snapshot.get("health_path", project.health_path)),
         cpu_request_millicores=int(
@@ -180,7 +215,14 @@ def build_workload_spec_from_revision(
         config_env=config_env,
         secret_env=secret_env,
         allow_surge=True,
+        allowed_source_namespaces=caller_namespaces,
     )
+
+
+def reserved_replicas(env: Environment) -> int:
+    if env.scaling_mode == "hpa":
+        return max(env.desired_replicas, env.hpa_max_replicas)
+    return max(1, env.desired_replicas)
 
 
 def check_environment_capacity_for_cluster(
@@ -200,8 +242,13 @@ def check_environment_capacity_for_cluster(
         .scalars()
         .all()
     )
-    other_cpu = sum(e.cpu_request_millicores * max(1, e.desired_replicas) for e in other_envs)
-    other_mem = sum(e.memory_request_mib * max(1, e.desired_replicas) for e in other_envs)
+    other_cpu = other_mem = 0
+    for other in other_envs:
+        replicas = reserved_replicas(other)
+        if other.observed_status == "updating":
+            replicas += ROLLOUT_HEADROOM_PODS
+        other_cpu += other.cpu_request_millicores * replicas
+        other_mem += other.memory_request_mib * replicas
 
     budget = ClusterCapacityBudget(
         total_cpu_millicores=settings.ghostship_cluster_cpu_millicores,
@@ -218,7 +265,7 @@ def check_environment_capacity_for_cluster(
             cpu_limit_millicores=env.cpu_limit_millicores,
             memory_request_mib=env.memory_request_mib,
             memory_limit_mib=env.memory_limit_mib,
-            replicas=max(1, env.desired_replicas),
+            replicas=reserved_replicas(env),
             include_rolling_surge=True,
         ),
     )
@@ -286,6 +333,8 @@ def enqueue_deployment_atomically(
         revision = target_revision
     else:
         snapshot = build_config_snapshot(session, project, env)
+        snapshot["probe_timings"] = settings.model_dump(include=set(ProbeTimings.model_fields))
+        snapshot["rollout_timeout_seconds"] = project.rollout_timeout_seconds or settings.rollout_timeout_seconds
         if config_overrides:
             snapshot["config_env"] = {**snapshot.get("config_env", {}), **config_overrides}
         revision = Revision(

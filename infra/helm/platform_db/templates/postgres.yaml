@@ -1,0 +1,59 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: platform-db
+  namespace: {{ .Release.Namespace }}
+spec:
+  clusterIP: None
+  selector: {app: platform-db}
+  ports:
+    - {port: 5432, targetPort: 5432}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: platform-db
+  namespace: {{ .Release.Namespace }}
+spec:
+  serviceName: platform-db
+  replicas: 1
+  selector:
+    matchLabels: {app: platform-db}
+  template:
+    metadata:
+      labels: {app: platform-db}
+      {{- with .Values.restartToken }}
+      annotations:
+        ghostship.io/restart-token: {{ . | quote }}
+      {{- end }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsUser: 70, runAsGroup: 70, fsGroup: 70}
+      containers:
+        - name: postgres
+          image: {{ .Values.image | quote }}
+          env:
+            - {name: POSTGRES_USER, value: ghostship}
+            - {name: POSTGRES_DB, value: ghostship}
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: {{ .Values.secret }}, key: POSTGRES_PASSWORD}
+          readinessProbe:
+            exec:
+              command: [pg_isready, -h, "127.0.0.1", -U, ghostship, -d, ghostship]
+            periodSeconds: 3
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: "1", memory: 512Mi}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/postgresql/data}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        labels: {app: platform-db}
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: {{ .Values.storage }}

@@ -1,0 +1,4 @@
+slow {'status': 'queued', 'deployment_id': '16812995-8901-4de4-9200-befd7b3adb94', 'job_id': 'a50cf511-7a32-4d05-8054-1c681d3593ef', 'generation': 8}
+slow active None 200 slow 1f923dac-f20c-4885-99c9-e1c068857ae1
+manual-v1 {'status': 'queued', 'deployment_id': 'f0eed253-8af7-497a-821c-37101038e8b8', 'job_id': 'a79dde92-3d3a-4726-8bdf-2df56026f3ba', 'generation': 9}
+manual-v1 active None 200 v1 8b7ab4c4-9afd-4630-a0fe-01c38c7f9977

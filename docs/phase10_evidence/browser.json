@@ -1,0 +1,32 @@
+{
+  "origin": "http://deployd.localtest.me:8082",
+  "testedAt": "2026-12-26T08:29:52.939Z",
+  "browser": "Google Chrome via Playwright",
+  "unauthenticated": {
+    "loginVisible": true,
+    "projectsStatus": 401,
+    "meStatus": 401
+  },
+  "loginStatus": 200,
+  "sessionCookie": {
+    "name": "ghostship_session",
+    "httpOnly": true,
+    "secure": false,
+    "sameSite": "Lax",
+    "path": "/",
+    "present": true
+  },
+  "authenticated": {
+    "dashboardVisible": true,
+    "meStatus": 200,
+    "projectsStatus": 200
+  },
+  "logoutStatus": 200,
+  "afterLogout": {
+    "loginVisible": true,
+    "projectsStatus": 401,
+    "meStatus": 401,
+    "sessionCookiePresent": false
+  },
+  "pageErrors": []
+}

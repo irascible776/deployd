@@ -1,0 +1,18 @@
+http://failure-14d1a1.localtest.me:8081 environments/b7fb5cbf-862f-4d1b-9d79-2191ae472306
+crash c422690c-6152-4786-a7e9-2a966b1977e2
+crash failed degraded None 3eab4c0d-dd27-4b0c-874d-75b72fd1abe0
+expires 29948473-37dd-4df6-acc4-ce9f43a11507
+expires active running 5b1f0032-8a17-4364-a7a7-4ad4dff68106 5b1f0032-8a17-4364-a7a7-4ad4dff68106
+unready 74a9bd20-3404-4956-924e-76c8e2ca967f
+unready rollback_failed degraded 5b1f0032-8a17-4364-a7a7-4ad4dff68106 11ef99c1-f570-4aa2-9db4-2faa436b08d6
+v1 0a232207-de2e-4d46-b20e-d4e62025589a
+v1 rollback_failed degraded 5b1f0032-8a17-4364-a7a7-4ad4dff68106 55df562d-831c-4b7b-b623-ce029b11c771
+Traceback (most recent call last):
+  File "/tmp/negative7.py", line 31, in <module>
+    deploy('v1','active')
+  File "/tmp/negative7.py", line 14, in deploy
+    assert data['status']==expected
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError
+v1 61b98f0c-e125-45c9-ae86-902f1a6c6c31
+v1 active running b7056ccf-f7a9-4c05-a85e-d5ef3aceda9b b7056ccf-f7a9-4c05-a85e-d5ef3aceda9b

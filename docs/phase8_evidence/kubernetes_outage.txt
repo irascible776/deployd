@@ -1,0 +1,2 @@
+Disconnected Kubernetes API marked observation stale; environment retained
+Restored connection refreshed observation

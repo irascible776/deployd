@@ -16,6 +16,7 @@ import uuid
 
 from prometheus_client import start_http_server
 from sqlalchemy import func, select
+from sqlalchemy.exc import OperationalError
 
 from app.config import get_settings
 from app.db.database import get_session_factory
@@ -118,23 +119,28 @@ def run_worker_forever() -> None:
                     extra={"worker_id": worker_id, "detail": {"error": str(error)}},
                 )
 
-        with session_factory() as session:
-            job = claim_next_queued_deployment_job(
-                session,
-                worker_id=worker_id,
-                lease_seconds=settings.job_lease_seconds,
-            )
+        try:
+            with session_factory() as session:
+                job = claim_next_queued_deployment_job(
+                    session,
+                    worker_id=worker_id,
+                    lease_seconds=settings.job_lease_seconds,
+                )
 
-        if job is None:
+            if job is None:
+                stop_event.wait(settings.job_poll_interval_seconds)
+                continue
+
+            outcome = process_claimed_job(
+                job,
+                worker_id=worker_id,
+                k8s_client=k8s_client,
+                settings=settings,
+            )
+        except OperationalError:
+            logger.warning("Database unavailable, retrying after poll interval", extra={"worker_id": worker_id})
             stop_event.wait(settings.job_poll_interval_seconds)
             continue
-
-        outcome = process_claimed_job(
-            job,
-            worker_id=worker_id,
-            k8s_client=k8s_client,
-            settings=settings,
-        )
         logger.info(
             "Processed job",
             extra={

@@ -1,0 +1,13 @@
+UPDATE 1
+Canary decrypted with original master key
+{"timestamp": "2026-12-26T08:32:25.145122+00:00", "level": "INFO", "logger": "httpx", "message": "HTTP Request: GET https://restore.test/api/v1/environments/7141e8d4-c222-437a-ad88-a0c921395af6 \"HTTP/1.1 401 Unauthorized\""}
+{"timestamp": "2026-12-26T08:32:25.241363+00:00", "level": "INFO", "logger": "httpx", "message": "HTTP Request: POST https://restore.test/api/v1/auth/login \"HTTP/1.1 200 OK\""}
+{"timestamp": "2026-12-26T08:32:25.245234+00:00", "level": "INFO", "logger": "httpx", "message": "HTTP Request: POST https://restore.test/api/v1/environments/7141e8d4-c222-437a-ad88-a0c921395af6/restart \"HTTP/1.1 403 Forbidden\""}
+{"timestamp": "2026-12-26T08:32:25.331488+00:00", "level": "INFO", "logger": "httpx", "message": "HTTP Request: GET https://restore.test/api/v1/environments/7141e8d4-c222-437a-ad88-a0c921395af6 \"HTTP/1.1 200 OK\""}
+{"timestamp": "2026-12-26T08:32:25.419809+00:00", "level": "INFO", "logger": "httpx", "message": "HTTP Request: GET https://restore.test/api/v1/environments/7141e8d4-c222-437a-ad88-a0c921395af6/deployments \"HTTP/1.1 200 OK\""}
+HTTPS TestClient: login, secure cookie, foreign origin denial, v2 revision and rollback history passed
+{"timestamp": "2026-12-26T08:32:25.632406+00:00", "level": "INFO", "logger": "httpx", "message": "HTTP Request: POST https://restore.test/api/v1/environments/7141e8d4-c222-437a-ad88-a0c921395af6/restart \"HTTP/1.1 202 Accepted\""}
+Recovery result active
+{"timestamp": "2026-12-26T08:32:32.453925+00:00", "level": "INFO", "logger": "httpx", "message": "HTTP Request: GET https://restore.test/api/v1/deployments/d947c7c4-751c-4704-8140-b20045ca2e12 \"HTTP/1.1 200 OK\""}
+Restored app HTTP 200 v2; owned NetworkPolicy, resource bounds, non-root, no privilege escalation, host mounts or API token
+Database restore through public response 16 seconds

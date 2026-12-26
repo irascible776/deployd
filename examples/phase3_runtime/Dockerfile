@@ -1,0 +1,9 @@
+FROM node:22-bookworm-slim
+ARG NEXT_PUBLIC_LABEL
+ENV NEXT_PUBLIC_LABEL=${NEXT_PUBLIC_LABEL}
+ENV PORT=8080
+WORKDIR /app
+COPY --chown=10001:10001 app.js /app/app.js
+USER 10001
+EXPOSE 8080
+CMD ["node", "/app/app.js"]

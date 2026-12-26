@@ -9,7 +9,9 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from app.config import ProbeTimings
 from app.errors import PermanentDeploymentError
+from app.resources.capacity_admission import ROLLOUT_HEADROOM_PODS
 
 MANAGED_BY_LABEL = "app.kubernetes.io/managed-by"
 MANAGED_BY_VALUE = "ghostship"
@@ -46,6 +48,7 @@ class DesiredWorkloadSpec:
     memory_request_mib: int
     memory_limit_mib: int
     replicas: int
+    rollout_timeout_seconds: int = 90
     scaling_mode: str = "fixed"
     hpa_min_replicas: int = 1
     hpa_max_replicas: int = 4
@@ -55,8 +58,10 @@ class DesiredWorkloadSpec:
     wake_gateway_port: int | None = None
     config_env: dict[str, str] = field(default_factory=dict)
     secret_env: dict[str, str] = field(default_factory=dict)
+    probe_timings: ProbeTimings = field(default_factory=ProbeTimings)
     allow_surge: bool = True
     tls_secret_name: str | None = None
+    allowed_source_namespaces: tuple[str, ...] = ()
 
 
 def validate_project_slug(slug: str) -> str:
@@ -182,12 +187,10 @@ def build_namespace_manifest(spec: DesiredWorkloadSpec) -> dict[str, Any]:
 
 
 def build_resource_quota_manifest(spec: DesiredWorkloadSpec) -> dict[str, Any]:
-    # Allow headroom for rolling update surge (+1 pod) or HPA max replicas.
-    max_pods_factor = (
-        max(spec.replicas, spec.hpa_max_replicas) + 1
-        if spec.scaling_mode == "hpa"
-        else max(1, spec.replicas) + 1
-    )
+    max_pods_factor = max(1, spec.replicas)
+    if spec.scaling_mode == "hpa":
+        max_pods_factor = max(max_pods_factor, spec.hpa_max_replicas)
+    max_pods_factor += ROLLOUT_HEADROOM_PODS
     cpu_limit_total = spec.cpu_limit_millicores * max_pods_factor
     memory_limit_total = spec.memory_limit_mib * max_pods_factor
     cpu_request_total = spec.cpu_request_millicores * max_pods_factor
@@ -207,7 +210,7 @@ def build_resource_quota_manifest(spec: DesiredWorkloadSpec) -> dict[str, Any]:
                 "requests.memory": f"{memory_request_total}Mi",
                 "limits.cpu": f"{cpu_limit_total}m",
                 "limits.memory": f"{memory_limit_total}Mi",
-                "pods": str(max_pods_factor + 1),
+                "pods": str(max_pods_factor),
             }
         },
     }
@@ -251,31 +254,50 @@ def build_network_policy_manifest(spec: DesiredWorkloadSpec) -> dict[str, Any]:
             "namespace": spec.namespace,
             "labels": build_ownership_labels(spec),
         },
-        "spec": {
-            "podSelector": {},
-            "policyTypes": ["Ingress"],
-            "ingress": [
-                {"from": [{"podSelector": {}}]},
+        "spec": network_policy_spec(
+            spec.allowed_source_namespaces if spec.environment_kind == "production" else ()
+        ),
+    }
+
+
+def network_policy_spec(namespaces: tuple[str, ...]) -> dict[str, Any]:
+    return {
+        "podSelector": {},
+        "policyTypes": ["Ingress"],
+        "ingress": [
+            {"from": [{"podSelector": {}}]},
+            {
+                "from": [
+                    {
+                        "namespaceSelector": {
+                            "matchLabels": {"kubernetes.io/metadata.name": "kube-system"}
+                        }
+                    }
+                ]
+            },
+            {
+                "from": [
+                    {
+                        "namespaceSelector": {
+                            "matchLabels": {"kubernetes.io/metadata.name": "gs-platform"}
+                        }
+                    }
+                ]
+            },
+            *[
                 {
                     "from": [
                         {
                             "namespaceSelector": {
-                                "matchLabels": {"kubernetes.io/metadata.name": "kube-system"}
+                                "matchLabels": {"kubernetes.io/metadata.name": namespace}
                             }
                         }
-                    ]
-                },
-                {
-                    "from": [
-                        {
-                            "namespaceSelector": {
-                                "matchLabels": {"kubernetes.io/metadata.name": "gs-platform"}
-                            }
-                        }
-                    ]
-                },
+                    ],
+                    "ports": [{"port": "http", "protocol": "TCP"}],
+                }
+                for namespace in namespaces
             ],
-        },
+        ],
     }
 
 
@@ -317,6 +339,7 @@ def build_secret_manifest(spec: DesiredWorkloadSpec) -> dict[str, Any]:
 
 
 def build_deployment_manifest(spec: DesiredWorkloadSpec) -> dict[str, Any]:
+    settings = spec.probe_timings
     validate_container_port(spec.container_port)
     validate_http_path(spec.ready_path, "ready_path")
     validate_http_path(spec.health_path, "health_path")
@@ -333,7 +356,7 @@ def build_deployment_manifest(spec: DesiredWorkloadSpec) -> dict[str, Any]:
 
     deployment_spec: dict[str, Any] = {
         "revisionHistoryLimit": 3,
-        "progressDeadlineSeconds": 90,
+        "progressDeadlineSeconds": spec.rollout_timeout_seconds,
         "selector": {"matchLabels": selector_labels},
         "strategy": {
             "type": "RollingUpdate",
@@ -353,6 +376,8 @@ def build_deployment_manifest(spec: DesiredWorkloadSpec) -> dict[str, Any]:
             "spec": {
                 "automountServiceAccountToken": False,
                 "enableServiceLinks": False,
+                # Resolve dotted external hosts before trying inherited search domains.
+                "dnsConfig": {"options": [{"name": "ndots", "value": "1"}]},
                 "terminationGracePeriodSeconds": 10,
                 "securityContext": {
                     "runAsNonRoot": True,
@@ -377,22 +402,23 @@ def build_deployment_manifest(spec: DesiredWorkloadSpec) -> dict[str, Any]:
                         },
                         "startupProbe": {
                             "httpGet": {"path": spec.health_path, "port": spec.container_port},
-                            "periodSeconds": 2,
-                            "failureThreshold": 15,
+                            "periodSeconds": settings.startup_period_seconds,
+                            "timeoutSeconds": settings.startup_timeout_seconds,
+                            "failureThreshold": settings.startup_failure_threshold,
                         },
                         "readinessProbe": {
                             "httpGet": {"path": spec.ready_path, "port": spec.container_port},
-                            "initialDelaySeconds": 1,
-                            "periodSeconds": 2,
-                            "timeoutSeconds": 2,
-                            "failureThreshold": 3,
+                            "initialDelaySeconds": settings.readiness_initial_delay_seconds,
+                            "periodSeconds": settings.readiness_period_seconds,
+                            "timeoutSeconds": settings.readiness_timeout_seconds,
+                            "failureThreshold": settings.readiness_failure_threshold,
                         },
                         "livenessProbe": {
                             "httpGet": {"path": spec.health_path, "port": spec.container_port},
-                            "initialDelaySeconds": 5,
-                            "periodSeconds": 10,
-                            "timeoutSeconds": 2,
-                            "failureThreshold": 3,
+                            "initialDelaySeconds": settings.liveness_initial_delay_seconds,
+                            "periodSeconds": settings.liveness_period_seconds,
+                            "timeoutSeconds": settings.liveness_timeout_seconds,
+                            "failureThreshold": settings.liveness_failure_threshold,
                         },
                         "securityContext": {
                             "runAsNonRoot": True,

@@ -133,3 +133,4 @@ If you later want continuous hosting without spending AWS credits:
 - Requires a card for identity verification (no charge inside Always Free limits), and popular regions can temporarily show *"Out of capacity"*.
 - Because it is **ARM64 (`linux/arm64`)**, build Docker images for `linux/arm64` (or multi-arch `linux/amd64,linux/arm64`).
 - The AWS Terraform templates in `infra/terraform/` do not target OCI, so install K3s + Helm directly on the Ubuntu VM.
+

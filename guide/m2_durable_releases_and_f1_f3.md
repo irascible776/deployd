@@ -89,3 +89,7 @@ Run **two** terminals of `python -m app.worker` simultaneously against the same 
 - [ ] Simulated `rollback_failed` stays explicitly `rollback_failed` / `degraded`.
 - [ ] Over-budget resource request is rejected cleanly with a clear error message.
 
+
+## Phase 7 release checks
+
+Follow the [probe instructions](../examples/release_probe/readme_release_probe.md) and compare with the [local run](../docs/phase7_evidence/readme_phase7_evidence.md). Verify the public response, revision IDs, observed generation and worker status independently. A running old pod can hide a failed release. When recovery stalls, inspect ReplicaSet quota events and terminating pods before increasing the timeout. See [ADR 008](../docs/decisions/008_verified_rollback.md).

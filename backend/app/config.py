@@ -8,11 +8,25 @@ from __future__ import annotations
 
 from functools import lru_cache
 
-from pydantic import Field
+from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-class GhostShipSettings(BaseSettings):
+class ProbeTimings(BaseModel):
+    startup_period_seconds: int = Field(default=2, ge=1)
+    startup_failure_threshold: int = Field(default=15, ge=1)
+    readiness_initial_delay_seconds: int = Field(default=1, ge=1)
+    readiness_period_seconds: int = Field(default=2, ge=1)
+    readiness_timeout_seconds: int = Field(default=2, ge=1)
+    readiness_failure_threshold: int = Field(default=3, ge=1)
+    liveness_initial_delay_seconds: int = Field(default=5, ge=1)
+    liveness_period_seconds: int = Field(default=10, ge=1)
+    liveness_timeout_seconds: int = Field(default=2, ge=1)
+    liveness_failure_threshold: int = Field(default=3, ge=1)
+    startup_timeout_seconds: int = Field(default=1, ge=1)
+
+
+class GhostShipSettings(BaseSettings, ProbeTimings):
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
@@ -36,6 +50,9 @@ class GhostShipSettings(BaseSettings):
     session_cookie_secure: bool = False
     session_ttl_seconds: int = 86_400
     secrets_master_key: str = ""
+    env_import_max_bytes: int = 65536
+    env_import_max_keys: int = 256
+    network_max_callers: int = 16
     operator_email: str = "user"
     operator_password: str = "pass1234"
 
@@ -79,6 +96,7 @@ class GhostShipSettings(BaseSettings):
     job_retry_max_seconds: float = Field(default=30.0, gt=0.0)
     job_poll_interval_seconds: float = Field(default=1.0, gt=0.05)
 
+    rollout_timeout_max_seconds: int = Field(default=900, ge=10)
     rollout_timeout_seconds: int = Field(default=90, ge=10)
     rollout_poll_interval_seconds: float = Field(default=2.0, gt=0.2)
     reconcile_interval_seconds: int = Field(default=30, ge=5)
@@ -110,5 +128,14 @@ class GhostShipSettings(BaseSettings):
 
 @lru_cache(maxsize=1)
 def get_settings() -> GhostShipSettings:
-    return GhostShipSettings()
+    settings = GhostShipSettings()
+    if settings.environment.lower() in {"production", "prod"}:
+        for name in ("operator_password", "internal_api_token", "session_signing_key", "database_url", "secrets_master_key"):
+            value = getattr(settings, name)
+            if not value or value == GhostShipSettings.model_fields[name].default:
+                raise RuntimeError(f"Configure a private {name} for production")
+        if len(settings.operator_password) < 12 or min(len(settings.session_signing_key), len(settings.internal_api_token)) < 32:
+            raise RuntimeError("Production credentials are too short")
+        settings.session_cookie_secure = True
+    return settings
 

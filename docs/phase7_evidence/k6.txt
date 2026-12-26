@@ -1,0 +1,32 @@
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 1911    10.920146/s
+    checks_succeeded...: 100.00% 1911 out of 1911
+    checks_failed......: 0.00%   0 out of 1911
+
+    ✓ healthy release
+
+    CUSTOM
+    release_responses..............: 1911   10.920146/s
+
+    HTTP
+    http_req_duration..............: avg=21.58ms  min=1.03ms   med=11.43ms  max=372.64ms p(90)=49.1ms   p(95)=77.49ms 
+      { expected_response:true }...: avg=21.58ms  min=1.03ms   med=11.43ms  max=372.64ms p(90)=49.1ms   p(95)=77.49ms 
+    http_req_failed................: 0.00%  0 out of 1911
+    http_reqs......................: 1911   10.920146/s
+
+    EXECUTION
+    iteration_duration.............: avg=274.67ms min=251.49ms med=264.41ms max=626.2ms  p(90)=303.51ms p(95)=331.93ms
+    iterations.....................: 1908   10.903003/s
+    vus............................: 3      min=3         max=3
+    vus_max........................: 3      min=3         max=3
+
+    NETWORK
+    data_received..................: 148 kB 844 B/s
+    data_sent......................: 168 kB 961 B/s
+
+
+
+time="2026-12-26T13:02:12+05:30" level=error msg="test run was aborted because k6 received a 'interrupt' signal"

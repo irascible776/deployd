@@ -1,0 +1,59 @@
+[
+  {
+    "width": 360,
+    "errors": [],
+    "newProject": 1,
+    "title": "deployd",
+    "dashboardOverflow": false,
+    "environmentTitle": "deployd",
+    "environmentOverflow": false,
+    "scaling": 1,
+    "deployments": 2,
+    "settingsOverflow": false
+  },
+  {
+    "width": 390,
+    "errors": [],
+    "newProject": 1,
+    "title": "deployd",
+    "dashboardOverflow": false,
+    "error": "page.goto: Timeout 6000ms exceeded.\nCall log:\n\u001b[2m  - navigating to \"http://127.0.0.1:3105/environments/748db8ab-4ae5-40ed-934e-e40eea61ed6f\", waiting until \"load\"\u001b[22m\n",
+    "body": "deployd\nDashboard\nProjects\nDeployments\nMonitoring ↗\nQueue\n\nLoading project…"
+  },
+  {
+    "width": 768,
+    "errors": [],
+    "newProject": 1,
+    "title": "deployd",
+    "dashboardOverflow": false,
+    "environmentTitle": "deployd",
+    "environmentOverflow": false,
+    "scaling": 1,
+    "deployments": 2,
+    "settingsOverflow": false
+  },
+  {
+    "width": 1366,
+    "errors": [],
+    "newProject": 1,
+    "title": "deployd",
+    "dashboardOverflow": false,
+    "environmentTitle": "deployd",
+    "environmentOverflow": false,
+    "scaling": 1,
+    "deployments": 2,
+    "settingsOverflow": false
+  },
+  {
+    "width": 1920,
+    "errors": [],
+    "newProject": 1,
+    "title": "deployd",
+    "dashboardOverflow": false,
+    "environmentTitle": "deployd",
+    "environmentOverflow": false,
+    "scaling": 1,
+    "deployments": 2,
+    "settingsOverflow": false
+  }
+]

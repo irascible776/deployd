@@ -1,0 +1,2 @@
+rollback_failed rollback_failed app-688b557c6b-7r597: containers with unready status: [app]
+[11, 11, '8b7ab4c4-9afd-4630-a0fe-01c38c7f9977', '8b7ab4c4-9afd-4630-a0fe-01c38c7f9977', 'updating']

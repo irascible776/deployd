@@ -7,6 +7,7 @@ import {
   EnvironmentMetricsSummary,
   GhostShipEnvironment,
   GhostShipProject,
+  GhostShipDeployment,
   formatRelativeTimestamp,
   isEnvironmentPaused,
   requestGhostShipApi,
@@ -29,6 +30,9 @@ const TILE_ROTATION = ["tile-lagoon", "tile-apricot", "tile-lavender"] as const;
 export default function HomePage() {
   const router = useRouter();
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
+  const [summary, setSummary] = useState<{
+    cpu: number; memory: number; recent: (GhostShipDeployment & {project: string})[];
+  } | null>(null);
   const [items, setItems] = useState<ProjectCardItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -52,7 +56,11 @@ export default function HomePage() {
 
   const loadProjects = useCallback(async () => {
     try {
-      const projects = await requestGhostShipApi<GhostShipProject[]>("/api/v1/projects");
+      const [projects, overview] = await Promise.all([
+        requestGhostShipApi<GhostShipProject[]>("/api/v1/projects"),
+        requestGhostShipApi<NonNullable<typeof summary>>("/api/v1/dashboard").catch(() => null),
+      ]);
+      setSummary(overview);
       const rawCards = await Promise.all(
         projects.map(async (project): Promise<ProjectCardItem> => {
           const envs = await requestGhostShipApi<GhostShipEnvironment[]>(
@@ -85,7 +93,9 @@ export default function HomePage() {
         }),
       );
 
-      const cards = [...rawCards].sort((a, b) => {
+      const cards = rawCards.filter(({ primaryEnv }) =>
+        primaryEnv?.observed_status !== "deleted"
+      ).sort((a, b) => {
         const aRunning =
           a.primaryEnv?.observed_status === "running" ||
           a.primaryEnv?.observed_status === "active"
@@ -111,6 +121,7 @@ export default function HomePage() {
     } catch (err) {
       const status = (err as { status?: number }).status;
       if (status === 401) {
+        setError(null);
         setAuthenticated(false);
         return;
       }
@@ -202,6 +213,17 @@ export default function HomePage() {
     setItems([]);
   }
 
+  if (authenticated === null && error) {
+    return (
+      <section role="alert" className="bento-tile tile-glass space-y-4 p-6">
+        <p>Could not load projects. Check that the API is running. ({error})</p>
+        <button className="pill-primary" onClick={() => { setError(null); void loadProjects(); }}>
+          Retry
+        </button>
+      </section>
+    );
+  }
+
   if (authenticated === null) {
     return <p className="text-sm text-muted">Loading…</p>;
   }
@@ -286,12 +308,15 @@ export default function HomePage() {
       <div className="flex flex-wrap items-center justify-between gap-3 px-1">
         <div className="space-y-0.5">
           <h1 className="text-2xl font-semibold tracking-tight text-[#e6f2f4]">
-            Projects
+            Dashboard
           </h1>
           <p className="text-xs text-muted">
             {runningCount} running · {items.length} total
           </p>
         </div>
+        <button type="button" className="pill-primary ml-auto" onClick={() => setNewModalOpen(true)}>
+          New project
+        </button>
         <button type="button" onClick={() => void handleSignOut()} className="pill-btn">
           Sign out
         </button>
@@ -306,6 +331,25 @@ export default function HomePage() {
         </div>
       )}
 
+      <section className="grid gap-4 sm:grid-cols-3" id="deployments">
+        <div className="bento-inset space-y-2 p-5">
+          <h2 className="text-sm font-semibold">Available capacity</h2>
+          {summary ? <>
+            <p className="text-lg">{summary.cpu} CPU millicores</p>
+            <p>{summary.memory} MiB memory</p>
+            <p className="text-xs text-muted">Configured budget after platform and application reservations.</p>
+          </> : <p>Capacity unavailable</p>}
+        </div>
+        <div className="bento-inset space-y-2 p-5 sm:col-span-2">
+          <h2 className="text-sm font-semibold">Recent deployments</h2>
+          {!summary ? <p>History unavailable</p> : !summary.recent.length ? <p>No releases yet.</p> :
+            summary.recent.map(dep => <a key={dep.id} href={`/environments/${dep.environment_id}?tab=deploys`}
+              className="flex flex-wrap justify-between gap-2 text-sm hover:underline">
+              <span className="break-all">{dep.project}</span><span>{dep.status.replaceAll("_"," ")} · {formatRelativeTimestamp(dep.created_at)}</span>
+            </a>)}
+        </div>
+      </section>
+      <h2 id="projects" className="text-lg font-semibold">Projects</h2>
       <div className="grid gap-5 md:grid-cols-3">
         {items.map((item, index) => {
           const { project, primaryEnv, metrics, memoryHistory } = item;
@@ -316,7 +360,7 @@ export default function HomePage() {
             : false;
           const removing = primaryEnv?.tombstone || primaryEnv?.observed_status === "deleting";
           const cpuLabel =
-            metrics?.cpu_millicores != null ? `${metrics.cpu_millicores}m` : "—";
+            metrics?.cpu_millicores != null ? `${metrics.cpu_millicores} millicores` : "—";
           const memLabel =
             metrics?.memory_mib != null ? `${metrics.memory_mib} MiB` : "—";
 
@@ -336,9 +380,7 @@ export default function HomePage() {
                 <div className="min-w-0">
                   {primaryEnv ? (
                     <a
-                      href={primaryEnv.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                      href={`/environments/${primaryEnv.id}`}
                       onClick={(event) => event.stopPropagation()}
                       className="block truncate text-lg font-semibold text-[#ebf5f7] hover:underline"
                     >
@@ -398,7 +440,7 @@ export default function HomePage() {
 
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="font-mono text-muted">
-                  {cpuLabel} · {memLabel}
+                  CPU {cpuLabel} · Memory {memLabel}
                 </span>
                 <div className="flex items-center gap-1.5">
                   {primaryEnv && !removing && (
@@ -435,19 +477,9 @@ export default function HomePage() {
           );
         })}
 
-        <button
-          type="button"
-          onClick={() => setNewModalOpen(true)}
-          className="bento-tile bento-tile-hover tile-mint flex min-h-[188px] cursor-pointer flex-col items-start justify-between p-6 text-left"
-        >
-          <span className="text-3xl font-light leading-none">+</span>
-          <div>
-            <div className="text-base font-semibold">Deploy new project</div>
-            <div className="mt-0.5 text-xs opacity-75">
-              3 quick fields · ready URL
-            </div>
-          </div>
-        </button>
+        {items.length === 0 && (
+          <p className="text-sm text-muted">Create your first project to deploy an application.</p>
+        )}
       </div>
 
       <NewProjectModal

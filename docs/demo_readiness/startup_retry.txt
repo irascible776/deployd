@@ -1,0 +1,61 @@
+node/k3d-deployd-demo-server-0 condition met
+node/k3d-deployd-demo-server-0 condition met
+deployment.apps/traefik condition met
+Waiting for deployment "traefik" rollout to finish: 0 of 1 updated replicas are available...
+deployment "traefik" successfully rolled out
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+namespace/gs-platform unchanged
+secret/ghostship-secrets serverside-applied
+Release "platform-db" has been upgraded. Happy Helming!
+NAME: platform-db
+LAST DEPLOYED: Sat Dec 26 13:51:29 2026
+NAMESPACE: gs-platform
+STATUS: deployed
+REVISION: 2
+DESCRIPTION: Upgrade complete
+TEST SUITE: None
+Release "ghostship" has been upgraded. Happy Helming!
+NAME: ghostship
+LAST DEPLOYED: Sat Dec 26 13:51:31 2026
+NAMESPACE: gs-platform
+STATUS: deployed
+REVISION: 2
+DESCRIPTION: Upgrade complete
+TEST SUITE: None
+namespace/observability configured
+configmap/ghostship-dashboard-json unchanged
+namespace/observability configured
+serviceaccount/prometheus unchanged
+clusterrole.rbac.authorization.k8s.io/ghostship-prometheus unchanged
+clusterrolebinding.rbac.authorization.k8s.io/ghostship-prometheus-binding unchanged
+configmap/prometheus-config unchanged
+deployment.apps/prometheus unchanged
+service/prometheus unchanged
+serviceaccount/kube-state-metrics unchanged
+clusterrole.rbac.authorization.k8s.io/ghostship-ksm unchanged
+clusterrolebinding.rbac.authorization.k8s.io/ghostship-ksm-binding unchanged
+deployment.apps/kube-state-metrics unchanged
+service/kube-state-metrics unchanged
+configmap/grafana-datasources unchanged
+configmap/grafana-dashboard-provider unchanged
+deployment.apps/grafana unchanged
+service/grafana unchanged
+ingress.networking.k8s.io/grafana unchanged
+ingress.networking.k8s.io/prometheus unchanged
+deployment "grafana" successfully rolled out
+deployment "kube-state-metrics" successfully rolled out
+deployment "prometheus" successfully rolled out
+Dashboard http://deployd.localtest.me:8082
+Grafana http://grafana.localtest.me:8082
+Operator credentials are in /home/utkarsh/Desktop/deployd/.local/deployd-demo/platform_keys.json. Keep this file private.

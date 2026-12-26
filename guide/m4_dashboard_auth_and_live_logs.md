@@ -73,3 +73,24 @@ Keep UI simple, fast, and honest (label unknown/unavailable metrics as `—`, ne
 - [ ] Refreshing/reconnecting browser resumes deployment events cleanly via `Last-Event-ID`.
 - [ ] Closing a live Pod log tab cleanly cancels the backend K8s stream (no leaked tasks).
 
+
+## Connecting two applications
+
+Open the server environment’s Networking tab. Select the production web application and save access. Wait for the network job to finish in Queue. Copy the internal URL, including its trailing DNS dot, into the web app’s server-side configuration and redeploy the web app if that value changed. Use the public URL in browser code. To revoke private access, clear the checkbox and save. Test a new connection after the job finishes.
+
+## Changing application configuration
+
+1. In **Environment**, choose or drop a UTF-8 file, or paste dotenv lines and select **Review pasted values**. References remain literal. Review names, counts and empty entries. Merge preserves other keys. **Replace all runtime variables** lists every omitted key for removal before confirmation.
+2. Use **Search keys** to find one entry. Edit replaces a value without revealing the old secret. Delete leaves the active workload unchanged until redeployment. A stale confirmation requires a fresh review. Pending keys are compared with the active revision.
+3. In **Settings**, set the container port, readiness and health paths, and rollout timeout. Deploy a fresh release of the same digest to apply runtime changes. A pod restart can still use the prior release. Resource limits are in **Settings** and service access in **Networking**.
+4. For public Next.js arguments, enter one NEXT_PUBLIC_NAME=value per line. Copy the lines to the GitHub Actions repository variable DEPLOYD_PUBLIC_BUILD_ARGS. Align the workflow branch, build context and Dockerfile with project settings. The Dockerfile must declare each ARG before the frontend build. Trigger CI and deploy the new digest. Saving the form does not modify the repository or an existing bundle.
+
+Rollback can restore older versions of credentials. Rotate any compromised value at its provider before relying on a new release.
+
+## Dashboard navigation
+
+Open the project name to manage its environment. Open the separate URL to visit the application. Deployments contains release history, Settings contains scaling and resource controls, and Environment contains runtime variables. The dashboard hides environments after deletion completes.
+
+## Phase 10
+
+Production requires independent session and gateway credentials, a private database URL, a master key and a strong operator password. Serve dashboard and API on one HTTPS origin with ingress.tlsSecretName configured. Verify Secure, HttpOnly and SameSite=Lax in Chrome. Check that logout removes the cookie and foreign-origin writes return 403. Follow the [backup and restore runbook](../scripts/readme_scripts.md).

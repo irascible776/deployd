@@ -1,0 +1,66 @@
+{
+  "chrome": "158.0.8127.107",
+  "origin": "http://deployd.localtest.me:8081",
+  "results": [
+    {
+      "width": 360,
+      "errors": [],
+      "loginOverflow": false,
+      "dashboardOverflow": false,
+      "detailOverflow": false,
+      "keyboardFocus": {
+        "tag": "A",
+        "text": "deployd"
+      },
+      "logout": true
+    },
+    {
+      "width": 390,
+      "errors": [],
+      "loginOverflow": false,
+      "dashboardOverflow": false,
+      "detailOverflow": false,
+      "keyboardFocus": {
+        "tag": "A",
+        "text": "deployd"
+      },
+      "logout": true
+    },
+    {
+      "width": 768,
+      "errors": [],
+      "loginOverflow": false,
+      "dashboardOverflow": false,
+      "detailOverflow": false,
+      "keyboardFocus": {
+        "tag": "A",
+        "text": "deployd"
+      },
+      "logout": true
+    },
+    {
+      "width": 1366,
+      "errors": [],
+      "loginOverflow": false,
+      "dashboardOverflow": false,
+      "detailOverflow": false,
+      "keyboardFocus": {
+        "tag": "A",
+        "text": "deployd"
+      },
+      "logout": true
+    },
+    {
+      "width": 1920,
+      "errors": [],
+      "loginOverflow": false,
+      "dashboardOverflow": false,
+      "detailOverflow": false,
+      "keyboardFocus": {
+        "tag": "A",
+        "text": "deployd"
+      },
+      "logout": true
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+**
+!package.json
+!package-lock.json
+!app/
+!components/
+!hooks/
+!lib/
+!public/
+!jsconfig.json
+!middleware.js
+!next.config.js
+**/.env*
+**/*.pem
+**/*.key
+**/node_modules

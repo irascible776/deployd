@@ -28,12 +28,14 @@ from app.integrations.github.github_api_client import VerifiedPullRequest, Verif
 from app.integrations.github.webhook_handler import process_github_webhook_event
 from app.jobs.environment_lock import (
     release_environment_lock,
+    renew_environment_lock,
     try_acquire_environment_lock,
 )
 from app.jobs.job_queue import (
     claim_next_queued_deployment_job,
     complete_job_with_fence,
     enqueue_job_idempotently,
+    extend_job_lease_heartbeat,
     sweep_expired_job_leases,
 )
 from app.main import app
@@ -228,6 +230,76 @@ def test_env_lock_fencing_stale_worker_and_lease_sweeper() -> None:
         refreshed = session.get(Job, claimed.id)
         assert refreshed is not None and refreshed.state == "dead_letter"
 
+        session.delete(session.get(Project, project.id))
+        session.commit()
+
+
+@pytest.mark.integration_db
+def test_expired_lease_cannot_heartbeat_or_complete_before_sweeper() -> None:
+    settings = _make_settings()
+    _, project, env = _create_user_project_env(settings)
+    with get_session_factory()() as session:
+        job, _ = enqueue_job_idempotently(
+            session,
+            environment_id=env.id,
+            job_type="deploy",
+            generation=1,
+            idempotency_key=f"expired-{uuid.uuid4()}",
+            commit=True,
+        )
+        start = datetime.now(UTC)
+        claimed = claim_next_queued_deployment_job(
+            session, worker_id="crashed-worker", lease_seconds=1, now=start
+        )
+        assert claimed is not None and claimed.id == job.id
+        expired_epoch = claimed.lease_epoch
+        lock = try_acquire_environment_lock(
+            session,
+            environment_id=env.id,
+            job_id=job.id,
+            worker_id="crashed-worker",
+            lease_seconds=1,
+            now=start,
+        )
+        assert lock is not None
+
+        # The worker resumes after losing its lease, before a sweeper can run.
+        expired_at = start + timedelta(seconds=2)
+        assert not extend_job_lease_heartbeat(
+            session,
+            job_id=job.id,
+            worker_id="crashed-worker",
+            lease_epoch=claimed.lease_epoch,
+            lease_seconds=30,
+            now=expired_at,
+        )
+        assert not complete_job_with_fence(
+            session,
+            job_id=job.id,
+            worker_id="crashed-worker",
+            lease_epoch=claimed.lease_epoch,
+            now=expired_at,
+        )
+        assert not renew_environment_lock(session, lock, lease_seconds=30, now=expired_at)
+        assert session.get(Job, job.id).state == "running"
+
+        requeued, dead = sweep_expired_job_leases(session, now=expired_at)
+        assert (requeued, dead) == (1, 0)
+        recovered = claim_next_queued_deployment_job(
+            session,
+            worker_id="replacement-worker",
+            lease_seconds=30,
+            now=expired_at + timedelta(seconds=60),
+        )
+        assert recovered is not None and recovered.id == job.id
+        assert recovered.lease_epoch > expired_epoch
+        assert complete_job_with_fence(
+            session,
+            job_id=job.id,
+            worker_id="replacement-worker",
+            lease_epoch=recovered.lease_epoch,
+            now=expired_at + timedelta(seconds=61),
+        )
         session.delete(session.get(Project, project.id))
         session.commit()
 

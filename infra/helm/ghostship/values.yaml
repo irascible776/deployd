@@ -69,3 +69,12 @@ config:
 # Create this Kubernetes Secret out-of-band before helm upgrade --install.
 existingSecretName: ghostship-secrets
 
+
+migrate: false
+dashboard:
+  enabled: false
+  host: deployd.localtest.me
+  image: deployd-dashboard:local
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {cpu: 500m, memory: 384Mi}

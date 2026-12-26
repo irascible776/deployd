@@ -1,0 +1,21 @@
+http://release-6c7cfb.localtest.me:8081 localhost/phase7@sha256:b8f173f31cc6e7f1e3aa0fce99c383277cfa4c3ecf1d269bc8cf850a8956fdbe
+v1 {'status': 'queued', 'deployment_id': '828b8696-1466-4609-8f84-876c6a9dab6a', 'job_id': 'e0fc27c6-67b9-4495-8f7f-eaab7df52669', 'generation': 2}
+v1 active None 200 v1 8b7ab4c4-9afd-4630-a0fe-01c38c7f9977
+v2 {'status': 'queued', 'deployment_id': '2086fe84-c0b8-42de-bac2-90a654d76e0f', 'job_id': '6ccaa37d-1409-44fb-b67b-aefc6825ed0d', 'generation': 3}
+v2 active None 200 v2 cf9df877-6d45-43d1-92b8-02f9982e0c1a
+unready {'status': 'queued', 'deployment_id': 'd98daa2f-6dd9-4e41-8b11-f5ae8d82cd6f', 'job_id': '543b385d-2a5f-4142-88dc-f544e23d823d', 'generation': 4}
+unready rolled_back app-cb6f74fcc-g4js5: containers with unready status: [app] 200 v2 cf9df877-6d45-43d1-92b8-02f9982e0c1a
+crash {'status': 'queued', 'deployment_id': '8989a621-8472-4341-9412-7b898270de6c', 'job_id': 'b9968955-b26d-48b9-87d0-4ac908a42c5e', 'generation': 5}
+crash rolled_back app-578fd94dcc-54jks: CrashLoopBackOff (back-off 10s restarting failed container=app pod=app-578fd94dcc-54jks_gs-release-6c7cfb-8fa334e8-prod(5e68d9db-78fe-4bac-a2ce-588c085aa723)); app-578fd94dcc-54jks: containers with unready status: [app] 200 v2 cf9df877-6d45-43d1-92b8-02f9982e0c1a
+memory {'status': 'queued', 'deployment_id': '64acf7bd-31da-4876-8ff8-afdb2b4cff37', 'job_id': '5ea9ee6e-934e-4fe3-a6c7-d55606bb3a0e', 'generation': 6}
+memory rolled_back app-67844f7d8d-ntfzs: containers with unready status: [app] 200 v2 cf9df877-6d45-43d1-92b8-02f9982e0c1a
+slow {'status': 'queued', 'deployment_id': '8d9909ed-9879-4bed-978d-d1022dcfa6ba', 'job_id': 'b54a08f8-ef1f-4163-a238-e940365eb3c6', 'generation': 7}
+slow rollback_failed app-54cc945874-8x5lc: containers with unready status: [app] 200 slow cf9df877-6d45-43d1-92b8-02f9982e0c1a
+Traceback (most recent call last):
+  File "/tmp/p7run.py", line 30, in <module>
+    for mode in ['unready','crash','memory','slow']:run(mode)
+                                                    ^^^^^^^^^
+  File "/tmp/p7run.py", line 23, in run
+    assert d['status'] in ('active','rolled_back')
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError

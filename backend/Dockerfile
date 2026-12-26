@@ -9,6 +9,9 @@ COPY pyproject.toml /app/pyproject.toml
 COPY app /app/app
 RUN pip install --no-cache-dir .
 
+COPY alembic.ini ./
+COPY migrations ./migrations
+
 USER 10001
 EXPOSE 8000
 

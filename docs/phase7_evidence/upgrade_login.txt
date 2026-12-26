@@ -1,0 +1,9 @@
+Traceback (most recent call last):
+  File "/tmp/verifyquota.py", line 1, in <module>
+    exec(open('/tmp/extra7.py').read().split("deploy('unready','rolled_back')")[0])
+  File "<string>", line 1, in <module>
+  File "<string>", line 9, in <module>
+  File "<string>", line 7, in post
+  File "/home/utkarsh/Desktop/deployd/backend/.venv/lib/python3.12/site-packages/requests/models.py", line 1167, in raise_for_status
+    raise HTTPError(http_error_msg, response=self)
+requests.exceptions.HTTPError: 502 Server Error: Bad Gateway for url: http://deployd.localtest.me:8081/api/v1/auth/login

@@ -71,3 +71,9 @@ Don't just mock this! Test with a controlled test-only hook (or pause point) in 
 - [ ] Manual memory/image drift is reported cleanly in API/UI; foreign unlabeled resources are untouched.
 - [ ] K8s API outage marks state `stale` without deleting anything.
 
+
+## Application access rules
+
+Compare the owned isolate-environment NetworkPolicy against the same policy spec used for deployment. A missing or changed policy appears as network_policy drift. When repair is enabled, the worker handles policy-only changes as network jobs and reads the latest caller grants under the lease. Check the ownership labels before repairing a conflict. See [ADR 006](../docs/decisions/006_private_application_links.md).
+
+Phase 8 compares Deployment intent, Service existence and NetworkPolicy ownership. The observation pass reads Kubernetes before locking the environment row. A generation check drops outdated samples. A fenced worker handles repair through the normal queue. Completed repairs allow a later incident to enqueue another job. An exhausted repair blocks repeat attempts for that drift signature and generation. Use the environment overview to inspect desired state, observed generation and observation age.

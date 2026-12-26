@@ -1,29 +1,58 @@
 {
   "title": "GhostShip Platform & Workloads",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "15s",
-  "tags": ["ghostship", "kubernetes", "devops"],
+  "tags": [
+    "ghostship",
+    "kubernetes",
+    "devops"
+  ],
   "panels": [
     {
       "id": 1,
       "type": "stat",
       "title": "Queued Jobs",
-      "gridPos": {"x": 0, "y": 0, "w": 6, "h": 4},
-      "targets": [{"expr": "sum(ghostship_jobs_queued)", "refId": "A"}]
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "expr": "sum(ghostship_jobs_queued)",
+          "refId": "A"
+        }
+      ]
     },
     {
       "id": 2,
       "type": "stat",
       "title": "Running Jobs",
-      "gridPos": {"x": 6, "y": 0, "w": 6, "h": 4},
-      "targets": [{"expr": "sum(ghostship_jobs_running)", "refId": "A"}]
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "expr": "sum(ghostship_jobs_running)",
+          "refId": "A"
+        }
+      ]
     },
     {
       "id": 3,
       "type": "timeseries",
       "title": "Deploy Duration P95 (s)",
-      "gridPos": {"x": 12, "y": 0, "w": 12, "h": 8},
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
       "targets": [
         {
           "expr": "histogram_quantile(0.95, sum(rate(ghostship_deploy_duration_seconds_bucket[5m])) by (le, outcome))",
@@ -36,17 +65,35 @@
       "id": 4,
       "type": "timeseries",
       "title": "Rollbacks & Reconcile Mismatches",
-      "gridPos": {"x": 0, "y": 4, "w": 12, "h": 8},
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
       "targets": [
-        {"expr": "sum(rate(ghostship_rollbacks_total[5m])) by (trigger, outcome)", "legendFormat": "rollback {{trigger}} {{outcome}}", "refId": "A"},
-        {"expr": "sum(rate(ghostship_reconcile_mismatches_total[5m])) by (kind)", "legendFormat": "reconcile {{kind}}", "refId": "B"}
+        {
+          "expr": "sum(rate(ghostship_rollbacks_total[5m])) by (trigger, outcome)",
+          "legendFormat": "rollback {{trigger}} {{outcome}}",
+          "refId": "A"
+        },
+        {
+          "expr": "sum(rate(ghostship_reconcile_mismatches_total[5m])) by (kind)",
+          "legendFormat": "reconcile {{kind}}",
+          "refId": "B"
+        }
       ]
     },
     {
       "id": 5,
       "type": "timeseries",
       "title": "Workload CPU Usage (cores)",
-      "gridPos": {"x": 0, "y": 12, "w": 12, "h": 8},
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
       "targets": [
         {
           "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=~\"gs-.*\",container=\"app\"}[2m])) by (namespace)",
@@ -59,7 +106,12 @@
       "id": 6,
       "type": "timeseries",
       "title": "Workload Memory Working Set (MiB)",
-      "gridPos": {"x": 12, "y": 12, "w": 12, "h": 8},
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
       "targets": [
         {
           "expr": "sum(container_memory_working_set_bytes{namespace=~\"gs-.*\",container=\"app\"}) by (namespace) / 1048576",
@@ -71,18 +123,36 @@
     {
       "id": 7,
       "type": "timeseries",
-      "title": "Traefik RPS & 5xx Ratio",
-      "gridPos": {"x": 0, "y": 20, "w": 12, "h": 8},
+      "title": "Traefik requests and 5xx per second",
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 12,
+        "h": 8
+      },
       "targets": [
-        {"expr": "sum(rate(traefik_service_requests_total[2m])) by (service)", "legendFormat": "rps {{service}}", "refId": "A"},
-        {"expr": "sum(rate(traefik_service_requests_total{code=~\"5..\"}[2m])) by (service)", "legendFormat": "5xx {{service}}", "refId": "B"}
+        {
+          "expr": "sum(rate(traefik_service_requests_total[2m])) by (service)",
+          "legendFormat": "rps {{service}}",
+          "refId": "A"
+        },
+        {
+          "expr": "sum(rate(traefik_service_requests_total{code=~\"5..\"}[2m])) by (service)",
+          "legendFormat": "5xx/s {{service}}",
+          "refId": "B"
+        }
       ]
     },
     {
       "id": 8,
       "type": "timeseries",
       "title": "Ghost Mode Wake Duration P95 (s)",
-      "gridPos": {"x": 12, "y": 20, "w": 12, "h": 8},
+      "gridPos": {
+        "x": 12,
+        "y": 20,
+        "w": 12,
+        "h": 8
+      },
       "targets": [
         {
           "expr": "histogram_quantile(0.95, sum(rate(ghostship_wake_duration_seconds_bucket[10m])) by (le))",
@@ -90,7 +160,187 @@
           "refId": "A"
         }
       ]
+    },
+    {
+      "id": 9,
+      "type": "stat",
+      "title": "Worker scrape health",
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "expr": "up{job=\"ghostship-worker\"}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "stat",
+      "title": "API scrape health",
+      "gridPos": {
+        "x": 6,
+        "y": 28,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "expr": "up{job=\"ghostship-api\"}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Queued job claims and retries",
+      "gridPos": {
+        "x": 12,
+        "y": 28,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(ghostship_job_claims_total[5m])) by (job_type)",
+          "refId": "A"
+        },
+        {
+          "expr": "sum(rate(ghostship_job_retries_total[5m])) by (job_type,reason)",
+          "legendFormat": "retry {{job_type}} {{reason}}",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Pod restarts",
+      "gridPos": {
+        "x": 0,
+        "y": 36,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "sum(kube_pod_container_status_restarts_total{namespace=~\"gs-.*|gs-platform\"}) by (namespace,pod)",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Workload desired and available replicas",
+      "gridPos": {
+        "x": 12,
+        "y": 36,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "sum(kube_deployment_spec_replicas{namespace=~\"gs-.*\"}) by (namespace)",
+          "refId": "A",
+          "legendFormat": "desired {{namespace}}"
+        },
+        {
+          "expr": "sum(kube_deployment_status_replicas_available{namespace=~\"gs-.*\"}) by (namespace)",
+          "legendFormat": "available {{namespace}}",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "type": "stat",
+      "title": "Node CPU capacity (cores)",
+      "gridPos": {
+        "x": 0,
+        "y": 44,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "expr": "sum(kube_node_status_allocatable{resource=\"cpu\",unit=\"core\"})",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "type": "stat",
+      "title": "Node memory capacity (GiB)",
+      "gridPos": {
+        "x": 6,
+        "y": 44,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "expr": "sum(kube_node_status_allocatable{resource=\"memory\",unit=\"byte\"}) / 1073741824",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "Traefik 5xx share",
+      "gridPos": {
+        "x": 12,
+        "y": 44,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "(sum(rate(traefik_service_requests_total{code=~\"5..\"}[5m])) or on() (0 * sum(rate(traefik_service_requests_total[5m])))) / clamp_min(sum(rate(traefik_service_requests_total[5m])), 0.001)",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "Traefik entrypoint latency P95 (s)",
+      "gridPos": {
+        "x": 0,
+        "y": 52,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(traefik_entrypoint_request_duration_seconds_bucket[5m])) by (le,entrypoint))",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "type": "timeseries",
+      "title": "Worker dead letters",
+      "gridPos": {
+        "x": 12,
+        "y": 52,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "sum(increase(ghostship_job_dead_letter_total[1h])) by (job_type)",
+          "refId": "A"
+        }
+      ]
     }
   ]
 }
-

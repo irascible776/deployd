@@ -1,0 +1,13 @@
+# Phase 5 dashboard acceptance
+
+The main deployd-local installation on port 8081 runs the logs6 dashboard image from Helm revision 11. The previous Xindia installation on port 8080 is a separate test cluster. The dashboard lists the remaining configured admission budget, recent deployments and active projects. Capacity is calculated from requests and configured reserves. It is not a live node utilization measurement.
+
+Chrome checked the Kubernetes dashboard, project detail and Settings at 360, 390, 768, 1366 and 1920 pixels. The first 1920 px load exceeded six seconds. A longer retry passed. No overflow or uncaught page errors were seen on the completed passes. See [evidence](phase5_evidence/readme_phase5_evidence.md). The baseline tests also covered keyboard focus and sign out.
+
+The initial development run included file upload, drop review, resource editing and history. Its raw accept-results.json retains failures including ambiguous selectors and attempts to pause before the rollout finished. A separate Chrome pass on Kubernetes waited for deployment completion. Two releases became active. Cancelling rollback kept the release unchanged. Accepting it restored the prior release. Pause reached stopped, resume reached running, restart reached generation 7 and confirmed removal returned to the dashboard. The API confirmed a tombstone and eventually deleted state. A second fixture with two local digests encountered ImagePullBackOff until both missing images were reimported, then deployed and rolled back successfully.
+
+The worker originally left the last observed generation unchanged after pause and resume. The follow-up worker change records the matching generation and checks the desired state before writing. See [monitoring tests](phase6_monitoring.md) for the logs and restart checks.
+
+A fresh Kubernetes Chrome pass confirmed that replacing two variables with one removed the omitted key, searching found the remaining key and editing advanced its version to 3. An immediate delete before refresh left the entry present. After waiting for version 3 on screen, deletion returned 200 and the empty state appeared. The refresh race is a UX issue. The version check protects against deleting a stale edit.
+
+Revision 12 deployed the worker correction. Two fresh registry-backed fixtures reported running at generation 2, stopped at 3 and running at 4. Both were submitted for deletion. The separate local-only digest test hit image garbage collection, so the successful verification used the immutable GHCR fixture. A second worker temporarily processed the queue during the failed pull.

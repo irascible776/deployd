@@ -1,0 +1,11 @@
+PostgreSQL restore completed in 9 seconds
+Canary decrypted with original master key
+{"timestamp": "2026-12-26T08:31:31.687533+00:00", "level": "INFO", "logger": "httpx", "message": "HTTP Request: GET https://restore.test/api/v1/environments/7141e8d4-c222-437a-ad88-a0c921395af6 \"HTTP/1.1 401 Unauthorized\""}
+{"timestamp": "2026-12-26T08:31:31.803558+00:00", "level": "INFO", "logger": "httpx", "message": "HTTP Request: POST https://restore.test/api/v1/auth/login \"HTTP/1.1 200 OK\""}
+{"timestamp": "2026-12-26T08:31:31.813148+00:00", "level": "INFO", "logger": "httpx", "message": "HTTP Request: POST https://restore.test/api/v1/environments/7141e8d4-c222-437a-ad88-a0c921395af6/restart \"HTTP/1.1 403 Forbidden\""}
+{"timestamp": "2026-12-26T08:31:31.850942+00:00", "level": "INFO", "logger": "httpx", "message": "HTTP Request: GET https://restore.test/api/v1/environments/7141e8d4-c222-437a-ad88-a0c921395af6 \"HTTP/1.1 200 OK\""}
+{"timestamp": "2026-12-26T08:31:31.888960+00:00", "level": "INFO", "logger": "httpx", "message": "HTTP Request: GET https://restore.test/api/v1/environments/7141e8d4-c222-437a-ad88-a0c921395af6/deployments \"HTTP/1.1 200 OK\""}
+HTTPS TestClient: login, secure cookie, foreign origin denial, v2 revision and rollback history passed
+{"timestamp": "2026-12-26T08:31:32.012055+00:00", "level": "INFO", "logger": "httpx", "message": "HTTP Request: POST https://restore.test/api/v1/environments/7141e8d4-c222-437a-ad88-a0c921395af6/restart \"HTTP/1.1 202 Accepted\""}
+Recovery result rollback_failed
+{"timestamp": "2026-12-26T08:33:07.908783+00:00", "level": "INFO", "logger": "httpx", "message": "HTTP Request: GET https://restore.test/api/v1/deployments/e7124a01-02a0-474a-a948-12cb620df5a6 \"HTTP/1.1 200 OK\""}

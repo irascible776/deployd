@@ -15,11 +15,12 @@ export function NewProjectModal({
   onCreated,
 }: NewProjectModalProps) {
   const [slug, setSlug] = useState("");
-  const [imagePrefix, setImagePrefix] = useState("ghostship-demo-http");
+  const [imagePrefix, setImagePrefix] = useState("");
   const [port, setPort] = useState("8000");
   const [branch, setBranch] = useState("main");
   const [readyPath, setReadyPath] = useState("/readyz");
   const [healthPath, setHealthPath] = useState("/healthz");
+  const [repoId, setRepoId] = useState("");
   const [repoFullName, setRepoFullName] = useState("");
   const [prPreviewsEnabled, setPrPreviewsEnabled] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -47,6 +48,7 @@ export function NewProjectModal({
           production_branch: branch.trim() || "main",
           ready_path: readyPath.trim() || "/readyz",
           health_path: healthPath.trim() || "/healthz",
+          repo_id: repoFullName.trim() ? Number(repoId) : null,
           repo_full_name: repoFullName.trim() || null,
           pr_previews_enabled: prPreviewsEnabled,
         }),
@@ -107,13 +109,15 @@ export function NewProjectModal({
             <div className="pl-1 text-subtle">
               URL:{" "}
               <span className="font-mono text-link-soft">
-                http://{previewSlug}.localtest.me:8080
+                http://{previewSlug}.localtest.me:{process.env.NEXT_PUBLIC_HTTP_PORT || "8080"}
               </span>
             </div>
           </div>
 
           <div className="space-y-1.5">
             <label className="block pl-1 text-muted">Allowed image source</label>
+            <p className="text-xs text-muted">Enter the image repository without a tag or digest.
+              After creating the project, add secrets and deploy an image built by your CI.</p>
             <input
               value={imagePrefix}
               onChange={(event) => setImagePrefix(event.target.value)}
@@ -163,6 +167,11 @@ export function NewProjectModal({
                   onChange={(event) => setHealthPath(event.target.value)}
                   className="bento-input font-mono"
                 />
+              </label>
+              <label className="space-y-1">
+                <span className="text-subtle">GitHub repository ID</span>
+                <input type="number" min="1" required={!!repoFullName.trim()} value={repoId}
+                  onChange={event => setRepoId(event.target.value)} className="bento-input" />
               </label>
               <label className="space-y-1">
                 <span className="text-subtle">GitHub repo</span>

@@ -1,0 +1,77 @@
+{
+  "origin": "http://127.0.0.1:3105",
+  "slug": "phase5-accept-my42t2ej",
+  "projectId": "849f1122-f007-4c4d-a035-1b2366ff6668",
+  "envId": "b1ebdbf6-2034-43c5-9028-332fca48da0f",
+  "steps": [
+    {
+      "name": "login",
+      "pass": false,
+      "error": "locator.waitFor: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('heading', { name: 'Dashboard' }) to be visible\u001b[22m\n"
+    },
+    {
+      "name": "lookup created project",
+      "pass": true,
+      "value": [
+        "849f1122-f007-4c4d-a035-1b2366ff6668",
+        "b1ebdbf6-2034-43c5-9028-332fca48da0f"
+      ]
+    },
+    {
+      "name": "environment navigation",
+      "pass": true
+    },
+    {
+      "name": "file import preview and save",
+      "pass": true
+    },
+    {
+      "name": "drop import preview and cancel",
+      "pass": true
+    },
+    {
+      "name": "replace all import",
+      "pass": false,
+      "error": "locator.waitFor: Error: strict mode violation: getByText('P5_ALPHA', { exact: true }) resolved to 2 elements:\n    1) <code class=\"break-all\">P5_ALPHA</code> aka getByRole('code')\n    2) <span class=\"text-[#ebf5f7]\">P5_ALPHA</span> aka locator('span').filter({ hasText: 'P5_ALPHA' })\n\nCall log:\n\u001b[2m  - waiting for getByText('P5_ALPHA', { exact: true }) to be visible\u001b[22m\n"
+    },
+    {
+      "name": "edit search delete variable",
+      "pass": false,
+      "error": "locator.waitFor: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('No variables saved yet.') to be visible\u001b[22m\n"
+    },
+    {
+      "name": "resource edit",
+      "pass": true
+    },
+    {
+      "name": "deploy blue",
+      "pass": true
+    },
+    {
+      "name": "blue history",
+      "pass": true
+    },
+    {
+      "name": "deploy green",
+      "pass": true
+    },
+    {
+      "name": "pause resume restart",
+      "pass": false,
+      "error": "locator.click: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Pause', exact: true })\u001b[22m\n\u001b[2m    - locator resolved to <button disabled type=\"button\" class=\"pill-btn\">Pause</button>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is not enabled\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is not enabled\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 100ms\u001b[22m\n\u001b[2m    17 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m       - element is not enabled\u001b[22m\n\u001b[2m     - retrying click action\u001b[22m\n\u001b[2m       - waiting 500ms\u001b[22m\n"
+    },
+    {
+      "name": "rollback history",
+      "pass": true,
+      "value": {
+        "rollbackButtons": 2
+      }
+    },
+    {
+      "name": "remove confirmation and remove",
+      "pass": false,
+      "error": "locator.waitFor: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('heading', { name: 'Dashboard' }) to be visible\u001b[22m\n"
+    }
+  ],
+  "errors": []
+}

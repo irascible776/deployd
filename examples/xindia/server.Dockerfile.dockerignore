@@ -1,0 +1,10 @@
+**
+!package.json
+!package-lock.json
+!src/
+!public/
+**/.env*
+**/*.pem
+**/*.key
+**/node_modules
+**/uploads

@@ -64,6 +64,8 @@ class Project(Base):
         String(255), nullable=False, default=".github/workflows/ghostship.yml"
     )
     allowed_image_prefix: Mapped[str] = mapped_column(String(255), nullable=False)
+    public_build_args: Mapped[dict[str, str]] = mapped_column(JSON, nullable=False, default=dict)
+    rollout_timeout_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
     default_port: Mapped[int] = mapped_column(Integer, nullable=False, default=8000)
     ready_path: Mapped[str] = mapped_column(String(255), nullable=False, default="/readyz")
     health_path: Mapped[str] = mapped_column(String(255), nullable=False, default="/healthz")
@@ -106,6 +108,9 @@ class Environment(Base):
     pr_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
     namespace: Mapped[str] = mapped_column(String(63), unique=True, nullable=False)
     hostname: Mapped[str] = mapped_column(String(253), unique=True, nullable=False)
+    allowed_caller_environment_ids: Mapped[list[str]] = mapped_column(
+        JSON, nullable=False, default=list
+    )
 
     desired_state: Mapped[str] = mapped_column(String(32), nullable=False, default="running")
     desired_sha: Mapped[str | None] = mapped_column(String(64), nullable=True)
@@ -329,7 +334,7 @@ class EnvironmentVariable(Base):
     __tablename__ = "environment_variables"
     __table_args__ = (
         UniqueConstraint("environment_id", "key", "version", name="uq_env_var_key_version"),
-        CheckConstraint("kind IN ('config', 'secret')", name="ck_env_var_kind"),
+        CheckConstraint("kind IN ('config', 'secret', 'deleted')", name="ck_env_var_kind"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=new_uuid)

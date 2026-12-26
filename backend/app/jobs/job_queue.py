@@ -145,6 +145,7 @@ def extend_job_lease_heartbeat(
               AND state = 'running'
               AND lease_owner = :worker_id
               AND lease_epoch = :lease_epoch
+              AND lease_until >= :now
             RETURNING id
             """
         ),
@@ -187,6 +188,7 @@ def complete_job_with_fence(
               AND state = 'running'
               AND lease_owner = :worker_id
               AND lease_epoch = :lease_epoch
+              AND lease_until >= :now
             RETURNING id
             """
         ),
@@ -237,6 +239,7 @@ def requeue_job_with_backoff(
               AND state = 'running'
               AND lease_owner = :worker_id
               AND lease_epoch = :lease_epoch
+              AND lease_until >= :now
             RETURNING id
             """
         ),

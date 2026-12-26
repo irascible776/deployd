@@ -1,0 +1,44 @@
+name: Notify deployd
+on:
+  workflow_run:
+    workflows: ["GhostShip CI"]
+    types: [completed]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  notify:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.id == github.event.repository.id
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: deployd-result-${{ github.event.workflow_run.run_attempt }}
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+          path: result
+      - name: Report the completed CI run
+        env:
+          GHOSTSHIP_URL: ${{ secrets.GHOSTSHIP_URL }}
+          TOKEN: ${{ secrets.GHOSTSHIP_CALLBACK_TOKEN }}
+        run: |
+          python3 - <<'PYTHON'
+          import json, os, urllib.request
+          with open(os.environ["GITHUB_EVENT_PATH"]) as source:
+              event = json.load(source)
+          run = event["workflow_run"]
+          with open("result/result.json") as source:
+              result = json.load(source)
+          if run["event"] not in ("push", "pull_request"):
+              raise ValueError("Unexpected workflow event")
+          pr = int(result["pr_number"]) if run["event"] == "pull_request" else None
+          payload = dict(repository_id=event["repository"]["id"], workflow_run_id=run["id"],
+              run_attempt=run["run_attempt"], workflow_path=run["path"], commit_sha=run["head_sha"],
+              ref=f"refs/pull/{pr}/merge" if pr else "refs/heads/" + run["head_branch"],
+              pr_number=pr, image_ref=result["image_ref"], status="success")
+          url = os.environ["GHOSTSHIP_URL"].rstrip("/") + "/integrations/github/build-result"
+          req = urllib.request.Request(url, json.dumps(payload).encode(), headers={
+              "Content-Type": "application/json", "X-GhostShip-Callback-Token": os.environ["TOKEN"]})
+          with urllib.request.urlopen(req, timeout=15) as response:
+              print(json.load(response)["status"])
+          PYTHON

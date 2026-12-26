@@ -1,0 +1,12 @@
+2026-12-26T07:44:27.935099+00:00 Initial auto_repair_drift=False status=running
+2026-12-26T07:44:28.937333+00:00 Deployment=app desired image=localhost/phase7@sha256:b8f173f31cc6e7f1e3aa0fce99c383277cfa4c3ecf1d269bc8cf850a8956fdbe
+2026-12-26T07:44:29.184160+00:00 Deleted owned pod app-fdb9fc459-79jt5
+2026-12-26T07:44:33.876095+00:00 Kubernetes replaced deleted pod; drift summary=[]
+2026-12-26T07:44:33.956985+00:00 Patched image to localhost/phase7@sha256:d1d9197d5b605f6663676f7d3a426f6c39703624caf8a6869c574eb20562ed6a and unrelated annotation
+2026-12-26T07:45:03.123144+00:00 Disabled auto repair observed drift fields=['image_ref'] image=localhost/phase7@sha256:d1d9197d5b605f6663676f7d3a426f6c39703624caf8a6869c574eb20562ed6a
+2026-12-26T07:51:15.155225+00:00 Repair enabled
+2026-12-26T07:52:46.559758+00:00 Repair enabled
+2026-12-26T07:52:46.879813+00:00 Verified original digest and unrelated annotation preserved
+2026-12-26T07:52:47.211962+00:00 Deleted owned service 6387857a-ecb2-46b0-b936-2a8ac90f16fb
+2026-12-26T07:56:40.084165+00:00 Recreated Service 6aaf099a-7732-49fe-bbd0-d739b2dd9e40 verified v1
+2026-12-26T07:56:41.086812+00:00 Restored original settings

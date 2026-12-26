@@ -1,0 +1,90 @@
+[36mINFO[0m[0000] portmapping '127.0.0.1:8082:80' targets the loadbalancer: defaulting to [servers:*:proxy agents:*:proxy] 
+[36mINFO[0m[0000] portmapping '127.0.0.1:8445:443' targets the loadbalancer: defaulting to [servers:*:proxy agents:*:proxy] 
+[36mINFO[0m[0000] Prep: Network                                
+[36mINFO[0m[0000] Created network 'k3d-deployd-demo'           
+[36mINFO[0m[0000] Created image volume k3d-deployd-demo-images 
+[36mINFO[0m[0000] Starting new tools node...                   
+[36mINFO[0m[0001] Starting node 'k3d-deployd-demo-tools'       
+[36mINFO[0m[0001] Creating node 'k3d-deployd-demo-server-0'    
+[36mINFO[0m[0002] Creating LoadBalancer 'k3d-deployd-demo-serverlb' 
+[36mINFO[0m[0002] Using the k3d-tools node to gather environment information 
+[36mINFO[0m[0003] HostIP: using network gateway 172.20.0.1 address 
+[36mINFO[0m[0003] Starting cluster 'deployd-demo'              
+[36mINFO[0m[0003] Starting servers...                          
+[36mINFO[0m[0003] Starting node 'k3d-deployd-demo-server-0'    
+[36mINFO[0m[0019] All agents already running.                  
+[36mINFO[0m[0019] Starting helpers...                          
+[36mINFO[0m[0020] Starting node 'k3d-deployd-demo-serverlb'    
+[36mINFO[0m[0028] Injecting records for hostAliases (incl. host.k3d.internal) and for 2 network members into CoreDNS configmap... 
+[36mINFO[0m[0030] Cluster 'deployd-demo' created successfully! 
+[36mINFO[0m[0030] You can now use it like this:                
+export KUBECONFIG=$(k3d kubeconfig write deployd-demo)
+kubectl cluster-info
+node/k3d-deployd-demo-server-0 condition met
+node/k3d-deployd-demo-server-0 condition met
+deployment.apps/traefik condition met
+Waiting for deployment "traefik" rollout to finish: 0 out of 1 new replicas have been updated...
+Waiting for deployment "traefik" rollout to finish: 0 of 1 updated replicas are available...
+deployment "traefik" successfully rolled out
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+namespace/gs-platform created
+secret/ghostship-secrets serverside-applied
+Release "platform-db" does not exist. Installing it now.
+NAME: platform-db
+LAST DEPLOYED: Sat Dec 26 13:43:48 2026
+NAMESPACE: gs-platform
+STATUS: deployed
+REVISION: 1
+DESCRIPTION: Install complete
+TEST SUITE: None
+Release "ghostship" does not exist. Installing it now.
+NAME: ghostship
+LAST DEPLOYED: Sat Dec 26 13:44:44 2026
+NAMESPACE: gs-platform
+STATUS: deployed
+REVISION: 1
+DESCRIPTION: Install complete
+TEST SUITE: None
+namespace/observability created
+configmap/ghostship-dashboard-json created
+namespace/observability configured
+serviceaccount/prometheus created
+clusterrole.rbac.authorization.k8s.io/ghostship-prometheus created
+clusterrolebinding.rbac.authorization.k8s.io/ghostship-prometheus-binding created
+configmap/prometheus-config created
+deployment.apps/prometheus created
+service/prometheus created
+serviceaccount/kube-state-metrics created
+clusterrole.rbac.authorization.k8s.io/ghostship-ksm created
+clusterrolebinding.rbac.authorization.k8s.io/ghostship-ksm-binding created
+deployment.apps/kube-state-metrics created
+service/kube-state-metrics created
+configmap/grafana-datasources created
+configmap/grafana-dashboard-provider created
+deployment.apps/grafana created
+service/grafana created
+ingress.networking.k8s.io/grafana created
+ingress.networking.k8s.io/prometheus created
+Waiting for deployment "grafana" rollout to finish: 0 of 1 updated replicas are available...
+Waiting for deployment "grafana" rollout to finish: 0 out of 1 new replicas have been updated...
+Waiting for deployment "grafana" rollout to finish: 0 of 1 updated replicas are available...
+Waiting for deployment "kube-state-metrics" rollout to finish: 0 of 1 updated replicas are available...
+E1226 13:49:27.797234  142945 reflector.go:227] "Failed to watch" err="apiserver not ready - error from a previous attempt: EOF" reflector="k8s.io/client-go/tools/watch/informerwatcher.go:168" type="*unstructured.Unstructured"
+E1226 13:49:29.149171  142945 reflector.go:227] "Failed to watch" err="failed to list *unstructured.Unstructured: apiserver not ready" reflector="k8s.io/client-go/tools/watch/informerwatcher.go:168" type="*unstructured.Unstructured"
+E1226 13:49:30.878534  142945 reflector.go:227] "Failed to watch" err="failed to list *unstructured.Unstructured: apiserver not ready" reflector="k8s.io/client-go/tools/watch/informerwatcher.go:168" type="*unstructured.Unstructured"
+Waiting for deployment "kube-state-metrics" rollout to finish: 0 of 1 updated replicas are available...
+deployment "kube-state-metrics" successfully rolled out
+Waiting for deployment "prometheus" rollout to finish: 0 of 1 updated replicas are available...
+deployment "prometheus" successfully rolled out
+error: timed out waiting for the condition

@@ -21,6 +21,7 @@ interface JobRow {
 }
 
 export default function JobsPage() {
+  const [loaded, setLoaded] = useState(false);
   const [jobs, setJobs] = useState<JobRow[]>([]);
   const [stateFilter, setStateFilter] = useState<string>("");
   const [message, setMessage] = useState<string | null>(null);
@@ -31,9 +32,12 @@ export default function JobsPage() {
       const query = stateFilter ? `?state=${encodeURIComponent(stateFilter)}` : "";
       const data = await requestGhostShipApi<JobRow[]>(`/api/v1/jobs${query}`);
       setJobs(data);
+      setLoaded(true);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load queue");
+      setLoaded(false);
+      const reason = err instanceof Error ? err.message : "Connection failed";
+      setError(`Could not load the queue. ${reason}`);
     }
   }, [stateFilter]);
 
@@ -95,14 +99,16 @@ export default function JobsPage() {
           className="rounded-2xl px-4 py-3 text-xs"
           style={{ background: "rgba(232, 135, 140, 0.18)", color: "#f0b6b8" }}
         >
-          {error}
+          <span role="alert">{error}</span>
+          <button className="pill-btn ml-3" onClick={() => void loadJobs()}>Reload queue</button>
         </div>
       )}
 
-      <section className="bento-tile tile-glass space-y-2 p-5">
+      {!loaded && !error && <p role="status">Loading jobs…</p>}
+      {loaded && <section className="bento-tile tile-glass space-y-2 p-5">
         {jobs.length === 0 ? (
           <p className="py-8 text-center text-xs text-subtle">
-            No jobs match this filter.
+            {stateFilter ? "No jobs match this filter." : "No jobs yet."}
           </p>
         ) : (
           jobs.map((job) => (
@@ -148,7 +154,7 @@ export default function JobsPage() {
             </div>
           ))
         )}
-      </section>
+      </section>}
     </div>
   );
 }

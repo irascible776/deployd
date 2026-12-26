@@ -22,3 +22,5 @@ Use **Option A**:
 - GitHub Actions runners never receive cluster-admin or direct Kubernetes credentials.
 - Untrusted repositories and fork PRs (`pull_request_target` trap) are rejected by default.
 
+
+The sample notifier runs on completion of the build workflow. Sending the callback inside the build would cause the terminal success check to reject it. The notifier reads the artifact for the original run attempt. The API verifies the original run identity and attempt and checks current intent before queueing a release.

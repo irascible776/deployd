@@ -43,13 +43,17 @@ class AdmissionDecision:
     reason: str
 
 
+# One surge pod plus one failed/old pod still charged until termination.
+ROLLOUT_HEADROOM_PODS = 2
+
+
 def calculate_required_resources_for_environment(
     request: EnvironmentResourceRequest,
 ) -> tuple[int, int]:
-    """Compute CPU/RAM reservation including one surge pod when rolling updates are enabled."""
+    """Compute CPU/RAM reservation including surge and drain headroom when rolling updates are enabled."""
     pod_count = max(0, request.replicas)
     if pod_count > 0 and request.include_rolling_surge:
-        pod_count += 1
+        pod_count += ROLLOUT_HEADROOM_PODS
     return (
         pod_count * max(0, request.cpu_request_millicores),
         pod_count * max(0, request.memory_request_mib),
@@ -102,7 +106,7 @@ def check_capacity_admission(
             available_memory_mib=available_mem,
             reason=(
                 f"Insufficient CPU headroom: need {required_cpu}m "
-                f"(including surge), only {available_cpu}m available"
+                f"(including surge and drain), only {available_cpu}m available"
             ),
         )
 
@@ -115,7 +119,7 @@ def check_capacity_admission(
             available_memory_mib=available_mem,
             reason=(
                 f"Insufficient memory headroom: need {required_mem}Mi "
-                f"(including surge), only {available_mem}Mi available"
+                f"(including surge and drain), only {available_mem}Mi available"
             ),
         )
 

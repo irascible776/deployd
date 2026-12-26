@@ -20,3 +20,7 @@ GhostShip needs to run real container orchestration locally on a laptop (4 CPU, 
 - Single-node K3s is a single failure domain; Pod restarts and rolling updates work, but node loss requires restore or future multi-node HA.
 - Must budget RAM tightly on a 7.7 GiB laptop (especially when adding Prometheus/Grafana in M6).
 
+
+## Local installation update
+
+Run the Next.js standalone server, FastAPI API, worker and wake gateway as separate workloads on the same cluster. The local PostgreSQL StatefulSet has its own Helm release so it is ready before the platform migration hook runs. Keep the installation keys outside the cluster and back them up separately. The lifecycle scripts use a dedicated k3d context and an installation marker. A stopped cluster retains data. A reset destroys the local volume. The previous Docker database remains separate until an explicit migration. See [the recovery tests](../phase1_live_test_report.md).
