@@ -1,0 +1,31 @@
+name: deployd live smoke
+on:
+  push:
+    branches: [codex/deployd-live-4]
+permissions:
+  contents: read
+  packages: write
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --check smoke/server.js
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        id: image
+        with:
+          context: smoke
+          push: true
+          tags: ghcr.io/irascible776/deployd-smoke:${{ github.sha }}
+      - run: echo "ghcr.io/irascible776/deployd-smoke@${{ steps.image.outputs.digest }}" >> "$GITHUB_STEP_SUMMARY"
+      - run: docker pull ghcr.io/irascible776/deployd-smoke@${{ steps.image.outputs.digest }} && docker save ghcr.io/irascible776/deployd-smoke@${{ steps.image.outputs.digest }} -o /tmp/smoke.tar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smoke
+          path: /tmp/smoke.tar
+          retention-days: 1
