@@ -4,3 +4,5 @@ COPY server.js .
 USER node
 EXPOSE 8080
 CMD ["node","server.js"]
+
+BROKEN_INSTRUCTION test
